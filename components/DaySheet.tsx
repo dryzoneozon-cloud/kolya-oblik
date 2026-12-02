@@ -81,9 +81,23 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
     setHeard(`Почув: «${transcript}». Заповнив: ${found.map((k) => `${NAMES[k]} ${num(p[k]!)}`).join(", ")}. Перевірте і натисніть «Зберегти».`);
   };
 
+  // Захист від описки: сума в рази більша за звичайний день.
+  const typical = (() => {
+    const worked = [...byDate.values()].filter((d) => d.salary > 0).slice(-60);
+    return worked.length ? worked.reduce((a, d) => a + d.salary, 0) / worked.length : 0;
+  })();
+  const suspicious = () => {
+    const limit = Math.max(typical * 3, 30000);
+    const big = MONEY.filter(({ key }) => n(f[key]) > limit).map(({ key, label }) => `${label}: ${uah(n(f[key]))}`);
+    if (n(f.cash) > n(f.salary) + n(f.tips) && n(f.salary) > 0) big.push(`Видали на руки (${uah(n(f.cash))}) більше, ніж заробив за день`);
+    return big;
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const odd = suspicious();
+    if (odd.length && !confirm(`Перевірте, чи немає описки:\n${odd.join("\n")}\n\nЗберегти як є?`)) return;
     start(async () => {
       const res = await saveDay({ date, salary: n(f.salary), tips: n(f.tips), cash: n(f.cash), debt: n(f.debt), expenses: n(f.expenses), note: f.note.trim() }, voiceId);
       if (!res.ok) return setError(res.error);
