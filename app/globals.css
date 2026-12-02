@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f4f3ef;
+  --surface: #ffffff;
+  --surface-2: #eceae4;
+  --line: #e0ddd4;
+  --text: #1b1c1a;
+  --muted: #64665f;
+  --accent: #13795b;
+  --on-accent: #ffffff;
+  --tips: #b97a0a;
+  --debt: #3567ab;
+  --expense: #b8402f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f100f;
+    --surface: #1a1c1a;
+    --surface-2: #262926;
+    --line: #313431;
+    --text: #f0f1ec;
+    --muted: #9da097;
+    --accent: #45c493;
+    --on-accent: #06241a;
+    --tips: #e3ad3f;
+    --debt: #7aa7e6;
+    --expense: #f08375;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-tips: var(--tips);
+  --color-debt: var(--debt);
+  --color-expense: var(--expense);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  color-scheme: light dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+dialog.sheet {
+  animation: sheet-up 0.22s ease-out;
+}
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet { animation: none; }
+}
