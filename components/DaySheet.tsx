@@ -62,7 +62,7 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
       }
       return next;
     });
-    if (key === "debt") setDebtManual(true);
+    if (key === "debt") setDebtManual(v !== ""); // очистили поле: знову рахуємо самі
   };
 
   const NAMES = { salary: "зарплата", tips: "чай", cash: "на руки", debt: "в борг", expenses: "витрати" } as const;
@@ -73,10 +73,10 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
     setF((prev) => {
       const next = { ...prev };
       for (const k of found) next[k] = s(p[k]);
-      if (p.debt === undefined && !debtManual && next.salary && next.cash) next.debt = s(Math.max(n(next.salary) - n(next.cash), 0));
+      if (p.debt === undefined && next.salary && next.cash) next.debt = s(Math.max(n(next.salary) - n(next.cash), 0));
       return next;
     });
-    if (p.debt !== undefined) setDebtManual(true);
+    setDebtManual(p.debt !== undefined);
     setHeard(`Заповнив: ${found.map((k) => `${NAMES[k]} ${num(p[k]!)}`).join(", ")}. Перевірте і натисніть «Зберегти».`);
   };
 
