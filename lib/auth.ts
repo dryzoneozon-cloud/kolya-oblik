@@ -20,7 +20,8 @@ function same(a: string, b: string): boolean {
   return timingSafeEqual(x, y);
 }
 
-export const checkPin = (pin: string) => same(pin, env("APP_PIN"));
+// Пробіли по краях ігноруємо: значення у Vercel часто зберігається з переносом рядка.
+export const checkPin = (pin: string) => same(pin.trim(), env("APP_PIN").trim());
 
 export async function isAuthed(): Promise<boolean> {
   const value = (await cookies()).get(COOKIE)?.value;
