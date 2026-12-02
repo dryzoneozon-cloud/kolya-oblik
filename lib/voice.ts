@@ -23,6 +23,11 @@ const TEXT_PROMPT = `Розшифруй запис дослівно мовою �
 const int = { type: "INTEGER", nullable: true };
 
 export async function recognize(audio: string, mime: string, mode: "day" | "text"): Promise<VoiceResult> {
+  // Лише для запису відеоінструкції на демо-сервері: готова відповідь без звернення до Gemini.
+  if (process.env.VOICE_DEMO && process.env.NODE_ENV !== "production") {
+    await new Promise((r) => setTimeout(r, 1400));
+    return JSON.parse(process.env.VOICE_DEMO)[mode];
+  }
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("Некоректне налаштування: голос ще не підключено (немає ключа GEMINI_API_KEY)");
   if (!/^[A-Za-z0-9+/=]+$/.test(audio) || audio.length < 2000) throw new Error("Некоректний запис: нічого не чути, спробуйте ще раз");
