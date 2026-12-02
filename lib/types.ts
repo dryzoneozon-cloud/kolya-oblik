@@ -7,3 +7,13 @@ export type Day = {
   expenses: number;
   note: string;
 };
+
+export type Report = {
+  id: number;
+  createdAt: string; // ISO
+  text: string;
+  screen: string;
+  device: string;
+  image: string; // data URL або порожньо
+  done: boolean;
+};

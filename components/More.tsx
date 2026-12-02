@@ -4,8 +4,10 @@ import { useRef, useState, useTransition } from "react";
 import type { Day } from "@/lib/types";
 import { importDays, logout } from "@/app/actions";
 import { Card } from "./ui";
+import Report from "./Report";
 
-export default function More({ days, onImported }: { days: Day[]; onImported: (d: Day[]) => void }) {
+export default function More({ days, onImported, onGuide }: { days: Day[]; onImported: (d: Day[]) => void; onGuide: () => void }) {
+  const [view, setView] = useState<"menu" | "report">("menu");
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
@@ -39,9 +41,24 @@ export default function More({ days, onImported }: { days: Day[]; onImported: (d
 
   const btn = "flex h-12 w-full items-center justify-between rounded-lg border border-line px-4 text-left font-medium disabled:opacity-60";
 
+  if (view === "report") return <Report onBack={() => setView("menu")} />;
+
   return (
     <div className="flex flex-col gap-3">
       <h1 className="text-2xl font-semibold tracking-tight">Ще</h1>
+      <Card title="Допомога">
+        <div className="flex flex-col gap-2">
+          <button type="button" onClick={onGuide} className={btn}>
+            Як користуватись <span aria-hidden>›</span>
+          </button>
+          <a href="/instruktsiya.mp4" target="_blank" rel="noreferrer" className={btn}>
+            Відеоінструкція <span aria-hidden>▶</span>
+          </a>
+          <button type="button" onClick={() => setView("report")} className={btn}>
+            Щось не так? Повідомити <span aria-hidden>›</span>
+          </button>
+        </div>
+      </Card>
       <Card title={`Дані · записів: ${days.length}`}>
         <div className="flex flex-col gap-2">
           <button type="button" onClick={exportCsv} disabled={!days.length} className={btn}>

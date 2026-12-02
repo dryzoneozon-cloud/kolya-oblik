@@ -15,7 +15,7 @@ async function connect(): Promise<Query> {
     // Локальна розробка: Postgres у файлі, без сервера.
     const { PGlite } = await import("@electric-sql/pglite");
     (await import("fs")).mkdirSync(".data", { recursive: true });
-    const pg = new PGlite(".data/pg");
+    const pg = new PGlite(process.env.PGLITE_DIR ?? ".data/pg");
     q = async (text, params = []) => (await pg.query<Row>(text, params)).rows;
   }
   await q(`CREATE TABLE IF NOT EXISTS days (
@@ -28,7 +28,15 @@ async function connect(): Promise<Query> {
     note text NOT NULL DEFAULT '',
     updated_at timestamptz NOT NULL DEFAULT now()
   )`);
-  await q(`CREATE TABLE IF NOT EXISTS login_attempts (at timestamptz NOT NULL DEFAULT now())`);
+  await q(`CREATE TABLE IF NOT EXISTS reports (
+    id serial PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    text text NOT NULL,
+    screen text NOT NULL DEFAULT '',
+    device text NOT NULL DEFAULT '',
+    image text NOT NULL DEFAULT '',
+    done boolean NOT NULL DEFAULT false
+  )`);
   return q;
 }
 

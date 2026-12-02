@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Day } from "@/lib/types";
 import { deleteDay, saveDay } from "@/app/actions";
-import { humanDate, uah, WD_FULL, weekday } from "@/lib/format";
+import { humanDate, num, uah, WD_FULL, weekday } from "@/lib/format";
+import { parseSpeech } from "@/lib/parse";
+import Dictate from "./Dictate";
 
 type Fields = { salary: string; tips: string; cash: string; debt: string; expenses: string; note: string };
 const s = (n?: number) => (n ? String(n) : "");
@@ -11,11 +13,11 @@ const n = (v: string) => Number(v.replace(/\D/g, "")) || 0;
 const load = (d?: Day): Fields => ({ salary: s(d?.salary), tips: s(d?.tips), cash: s(d?.cash), debt: s(d?.debt), expenses: s(d?.expenses), note: d?.note ?? "" });
 
 const MONEY: { key: keyof Fields; label: string; hint?: string }[] = [
-  { key: "salary", label: "Зарплата" },
-  { key: "tips", label: "Чай" },
-  { key: "cash", label: "Видали на руки" },
+  { key: "salary", label: "Зарплата", hint: "Скільки заробив за день" },
+  { key: "tips", label: "Чай", hint: "Чайові за день" },
+  { key: "cash", label: "Видали на руки", hint: "Скільки отримав сьогодні" },
   { key: "debt", label: "Записали в борг", hint: "Рахується сама: зарплата мінус видане" },
-  { key: "expenses", label: "Витрати за день" },
+  { key: "expenses", label: "Витрати за день", hint: "Не обовʼязково" },
 ];
 
 type Props = {
@@ -33,6 +35,8 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
   const [f, setF] = useState(() => load(byDate.get(initialDate)));
   const [debtManual, setDebtManual] = useState(() => byDate.has(initialDate));
   const [error, setError] = useState("");
+  const [speech, setSpeech] = useState("");
+  const [heard, setHeard] = useState("");
   const [pending, start] = useTransition();
   const existing = byDate.get(date);
 
@@ -59,6 +63,21 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
       return next;
     });
     if (key === "debt") setDebtManual(true);
+  };
+
+  const NAMES = { salary: "зарплата", tips: "чай", cash: "на руки", debt: "в борг", expenses: "витрати" } as const;
+  const applySpeech = (text: string) => {
+    const p = parseSpeech(text);
+    const found = (Object.keys(NAMES) as (keyof typeof NAMES)[]).filter((k) => p[k] !== undefined);
+    if (!found.length) return setHeard("Не знайшов сум. Скажіть, наприклад: «зарплата 10000, чай 500, на руки 6000».");
+    setF((prev) => {
+      const next = { ...prev };
+      for (const k of found) next[k] = s(p[k]);
+      if (p.debt === undefined && !debtManual && next.salary && next.cash) next.debt = s(Math.max(n(next.salary) - n(next.cash), 0));
+      return next;
+    });
+    if (p.debt !== undefined) setDebtManual(true);
+    setHeard(`Заповнив: ${found.map((k) => `${NAMES[k]} ${num(p[k]!)}`).join(", ")}. Перевірте і натисніть «Зберегти».`);
   };
 
   const submit = (e: React.FormEvent) => {
@@ -110,6 +129,23 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
         <div>
           <label htmlFor="f-date" className="mb-1 block text-sm text-muted">Дата</label>
           <input id="f-date" type="date" value={date} max={today} onChange={(e) => changeDate(e.target.value)} className={input} />
+        </div>
+
+        <div className="rounded-xl bg-surface-2/60 p-3">
+          <Dictate
+            id="f-speech"
+            label="Голосом одним реченням"
+            value={speech}
+            onChange={setSpeech}
+            onDone={applySpeech}
+            placeholder="зарплата 10000, чай 500, на руки 6000"
+          />
+          <div className="mt-2 flex items-center gap-3">
+            <button type="button" onClick={() => applySpeech(speech)} disabled={!speech.trim()} className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-sm font-medium disabled:opacity-50">
+              Заповнити поля
+            </button>
+            {heard && <p role="status" className="text-xs text-muted">{heard}</p>}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">

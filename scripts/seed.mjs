@@ -19,9 +19,12 @@ if (process.env.DATABASE_URL) {
 } else {
   const { PGlite } = await import("@electric-sql/pglite");
   mkdirSync(".data", { recursive: true });
-  const pg = new PGlite(".data/pg");
+  const pg = new PGlite(process.env.PGLITE_DIR ?? ".data/pg");
   q = async (t, p = []) => (await pg.query(t, p)).rows;
 }
+await q(`CREATE TABLE IF NOT EXISTS days (date date PRIMARY KEY, salary integer NOT NULL DEFAULT 0, tips integer NOT NULL DEFAULT 0,
+  cash integer NOT NULL DEFAULT 0, debt integer NOT NULL DEFAULT 0, expenses integer NOT NULL DEFAULT 0,
+  note text NOT NULL DEFAULT '', updated_at timestamptz NOT NULL DEFAULT now())`);
 await q(SQL, [JSON.stringify(days)]);
 console.log("у файлі:", days.length, "| у базі:", (await q(CHECK))[0]);
 process.exit(0);

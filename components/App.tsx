@@ -8,6 +8,7 @@ import Calendar from "./Calendar";
 import Stats from "./Stats";
 import More from "./More";
 import DaySheet from "./DaySheet";
+import Guide from "./Guide";
 
 type Tab = "home" | "cal" | "stats" | "more";
 const TABS: { id: Tab; label: string; icon: string }[] = [
@@ -22,10 +23,12 @@ export default function App({ initialDays, serverToday }: { initialDays: Day[]; 
   const [today, setToday] = useState(serverToday);
   const [tab, setTab] = useState<Tab>("home");
   const [editing, setEditing] = useState<string | null>(null);
+  const [guide, setGuide] = useState<"first" | "help" | null>(null);
 
   useEffect(() => {
     const sync = () => document.visibilityState === "visible" && setToday(localToday());
     sync();
+    if (!localStorage.getItem("oblik_guide_seen")) setGuide("first");
     document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
   }, []);
@@ -59,7 +62,7 @@ export default function App({ initialDays, serverToday }: { initialDays: Day[]; 
         {tab === "home" && <Home days={days} today={today} byDate={byDate} onEdit={setEditing} />}
         {tab === "cal" && <Calendar days={days} today={today} byDate={byDate} onEdit={setEditing} />}
         {tab === "stats" && <Stats days={days} today={today} />}
-        {tab === "more" && <More days={days} onImported={merge} />}
+        {tab === "more" && <More days={days} onImported={merge} onGuide={() => setGuide("help")} />}
       </main>
 
       <nav aria-label="Розділи" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
@@ -80,6 +83,16 @@ export default function App({ initialDays, serverToday }: { initialDays: Day[]; 
           {TABS.slice(2).map(tabBtn)}
         </div>
       </nav>
+
+      {guide && (
+        <Guide
+          first={guide === "first"}
+          onClose={() => {
+            localStorage.setItem("oblik_guide_seen", "1");
+            setGuide(null);
+          }}
+        />
+      )}
 
       {editing && (
         <DaySheet
