@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import type { Report as R } from "@/lib/types";
 import { listReports, sendReport, setReportDone } from "@/app/actions";
 import { humanDate } from "@/lib/format";
-import Dictate from "./Dictate";
+import Voice from "./Voice";
 import { Card } from "./ui";
 
 const SCREENS = ["Головна", "Календар", "Статистика", "Запис дня", "Вхід", "Інше"];
@@ -75,14 +75,18 @@ export default function Report({ onBack }: { onBack: () => void }) {
 
       <Card>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <Dictate
-            id="r-text"
-            label="Розкажіть, що не подобається або що зламалось"
-            value={text}
-            onChange={setText}
-            placeholder="Наприклад: у календарі цифри налазять одна на одну"
-            rows={4}
-          />
+          <div>
+            <label htmlFor="r-text" className="mb-1 block text-sm text-muted">Розкажіть, що не подобається або що зламалось</label>
+            <textarea
+              id="r-text"
+              rows={4}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Наприклад: у календарі цифри налазять одна на одну"
+              className="mb-2 w-full resize-none rounded-lg border border-line bg-bg px-3 py-2.5 text-base"
+            />
+            <Voice mode="text" label="Сказати голосом" onResult={(r) => setText((t) => [t.trim(), r.transcript.trim()].filter(Boolean).join(" "))} />
+          </div>
           <fieldset>
             <legend className="mb-2 text-sm text-muted">Де це? (не обовʼязково)</legend>
             <div className="flex flex-wrap gap-2">

@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import type { Day } from "@/lib/types";
 import { deleteDay, saveDay } from "@/app/actions";
 import { humanDate, num, uah, WD_FULL, weekday } from "@/lib/format";
-import { parseSpeech } from "@/lib/parse";
-import Dictate from "./Dictate";
+import type { VoiceResult } from "@/lib/voice";
+import Voice from "./Voice";
 
 type Fields = { salary: string; tips: string; cash: string; debt: string; expenses: string; note: string };
 const s = (n?: number) => (n ? String(n) : "");
@@ -35,7 +35,6 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
   const [f, setF] = useState(() => load(byDate.get(initialDate)));
   const [debtManual, setDebtManual] = useState(() => byDate.has(initialDate));
   const [error, setError] = useState("");
-  const [speech, setSpeech] = useState("");
   const [heard, setHeard] = useState("");
   const [pending, start] = useTransition();
   const existing = byDate.get(date);
@@ -66,10 +65,9 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
   };
 
   const NAMES = { salary: "зарплата", tips: "чай", cash: "на руки", debt: "в борг", expenses: "витрати" } as const;
-  const applySpeech = (text: string) => {
-    const p = parseSpeech(text);
+  const applyVoice = ({ transcript, fields: p }: VoiceResult) => {
     const found = (Object.keys(NAMES) as (keyof typeof NAMES)[]).filter((k) => p[k] !== undefined);
-    if (!found.length) return setHeard("Не знайшов сум. Скажіть, наприклад: «зарплата 10000, чай 500, на руки 6000».");
+    if (!found.length) return setHeard(`Почув: «${transcript}». Сум не знайшов. Скажіть, наприклад: «зарплата десять тисяч, чай пʼятсот, на руки шість тисяч».`);
     setF((prev) => {
       const next = { ...prev };
       for (const k of found) next[k] = s(p[k]);
@@ -77,7 +75,7 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
       return next;
     });
     setDebtManual(p.debt !== undefined);
-    setHeard(`Заповнив: ${found.map((k) => `${NAMES[k]} ${num(p[k]!)}`).join(", ")}. Перевірте і натисніть «Зберегти».`);
+    setHeard(`Почув: «${transcript}». Заповнив: ${found.map((k) => `${NAMES[k]} ${num(p[k]!)}`).join(", ")}. Перевірте і натисніть «Зберегти».`);
   };
 
   const submit = (e: React.FormEvent) => {
@@ -131,21 +129,9 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
           <input id="f-date" type="date" value={date} max={today} onChange={(e) => changeDate(e.target.value)} className={input} />
         </div>
 
-        <div className="rounded-xl bg-surface-2/60 p-3">
-          <Dictate
-            id="f-speech"
-            label="Голосом одним реченням"
-            value={speech}
-            onChange={setSpeech}
-            onDone={applySpeech}
-            placeholder="зарплата 10000, чай 500, на руки 6000"
-          />
-          <div className="mt-2 flex items-center gap-3">
-            <button type="button" onClick={() => applySpeech(speech)} disabled={!speech.trim()} className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-sm font-medium disabled:opacity-50">
-              Заповнити поля
-            </button>
-            {heard && <p role="status" className="text-xs text-muted">{heard}</p>}
-          </div>
+        <div>
+          <Voice mode="day" label="Сказати голосом" onResult={applyVoice} />
+          {heard && <p role="status" className="mt-1 rounded-lg bg-surface-2/60 p-3 text-sm">{heard}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">

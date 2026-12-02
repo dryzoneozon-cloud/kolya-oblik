@@ -5,6 +5,7 @@ import { checkPin, endSession, isAuthed, startSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { clean, removeDay, upsertDays } from "@/lib/days";
 import type { Day, Report } from "@/lib/types";
+import { recognize, type VoiceResult } from "@/lib/voice";
 
 export async function login(_prev: string, form: FormData): Promise<string> {
   const pin = String(form.get("pin") ?? "");
@@ -24,13 +25,13 @@ export async function logout() {
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
-async function guarded<T>(fn: () => Promise<T>): Promise<Result<T>> {
+async function guarded<T>(fn: () => Promise<T>, fallback = "Не вдалося зберегти. Спробуйте ще раз."): Promise<Result<T>> {
   if (!(await isAuthed())) return { ok: false, error: "Сесія закінчилась. Увійдіть знову." };
   try {
     return { ok: true, data: await fn() };
   } catch (e) {
     console.error(e);
-    const msg = e instanceof Error && e.message.startsWith("Некоректн") ? e.message : "Не вдалося зберегти. Спробуйте ще раз.";
+    const msg = e instanceof Error && e.message.startsWith("Некоректн") ? e.message : fallback;
     return { ok: false, error: msg };
   }
 }
@@ -84,4 +85,11 @@ export async function setReportDone(id: number, done: boolean): Promise<Result<n
     await query(`UPDATE reports SET done = $2 WHERE id = $1`, [Number(id), !!done]);
     return id;
   });
+}
+
+export async function voice(input: { audio: string; mime: string; mode: "day" | "text" }): Promise<Result<VoiceResult>> {
+  return guarded(
+    () => recognize(String(input.audio ?? ""), String(input.mime ?? ""), input.mode === "text" ? "text" : "day"),
+    "Не вдалося розпізнати. Спробуйте ще раз.",
+  );
 }
