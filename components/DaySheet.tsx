@@ -36,6 +36,7 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
   const [debtManual, setDebtManual] = useState(() => byDate.has(initialDate));
   const [error, setError] = useState("");
   const [heard, setHeard] = useState("");
+  const [voiceId, setVoiceId] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const existing = byDate.get(date);
 
@@ -49,6 +50,7 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
     setDate(v);
     setF(load(byDate.get(v)));
     setDebtManual(byDate.has(v));
+    setVoiceId(null);
     setError("");
   };
 
@@ -65,7 +67,8 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
   };
 
   const NAMES = { salary: "зарплата", tips: "чай", cash: "на руки", debt: "в борг", expenses: "витрати" } as const;
-  const applyVoice = ({ transcript, fields: p }: VoiceResult) => {
+  const applyVoice = ({ id, transcript, fields: p }: VoiceResult) => {
+    setVoiceId(id ?? null);
     const found = (Object.keys(NAMES) as (keyof typeof NAMES)[]).filter((k) => p[k] !== undefined);
     if (!found.length) return setHeard(`Почув: «${transcript}». Сум не знайшов. Скажіть, наприклад: «зарплата десять тисяч, чай пʼятсот, на руки шість тисяч».`);
     setF((prev) => {
@@ -82,7 +85,7 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
     e.preventDefault();
     setError("");
     start(async () => {
-      const res = await saveDay({ date, salary: n(f.salary), tips: n(f.tips), cash: n(f.cash), debt: n(f.debt), expenses: n(f.expenses), note: f.note.trim() });
+      const res = await saveDay({ date, salary: n(f.salary), tips: n(f.tips), cash: n(f.cash), debt: n(f.debt), expenses: n(f.expenses), note: f.note.trim() }, voiceId);
       if (!res.ok) return setError(res.error);
       onSaved(res.data);
       ref.current?.close();

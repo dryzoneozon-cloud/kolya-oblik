@@ -17,3 +17,22 @@ export type Report = {
   image: string; // data URL або порожньо
   done: boolean;
 };
+
+type Money = Partial<Record<"salary" | "tips" | "cash" | "debt" | "expenses", number>>;
+
+/** Одна зміна запису: що було до і що стало після. */
+export type HistoryItem = {
+  id: number;
+  createdAt: string;
+  date: string;
+  action: "create" | "update" | "delete" | "import";
+  before: (Money & { note?: string }) | null;
+  after: (Money & { note?: string }) | null;
+  source: "manual" | "voice" | "import";
+  voiceId: number | null;
+  transcript: string | null;
+  heard: Money | null;
+};
+
+/** Голосовий ввід, після якого запис не зберегли (або розпізнавання не вдалося). */
+export type VoiceItem = { id: number; createdAt: string; mode: string; transcript: string; heard: Money | null; error: string };

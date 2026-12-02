@@ -5,9 +5,10 @@ import type { Day } from "@/lib/types";
 import { importDays, logout } from "@/app/actions";
 import { Card } from "./ui";
 import Report from "./Report";
+import Journal from "./Journal";
 
 export default function More({ days, onImported, onGuide }: { days: Day[]; onImported: (d: Day[]) => void; onGuide: () => void }) {
-  const [view, setView] = useState<"menu" | "report">("menu");
+  const [view, setView] = useState<"menu" | "report" | "journal">("menu");
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
@@ -42,6 +43,7 @@ export default function More({ days, onImported, onGuide }: { days: Day[]; onImp
   const btn = "flex h-12 w-full items-center justify-between rounded-lg border border-line px-4 text-left font-medium disabled:opacity-60";
 
   if (view === "report") return <Report onBack={() => setView("menu")} />;
+  if (view === "journal") return <Journal onBack={() => setView("menu")} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -61,6 +63,9 @@ export default function More({ days, onImported, onGuide }: { days: Day[]; onImp
       </Card>
       <Card title={`Дані · записів: ${days.length}`}>
         <div className="flex flex-col gap-2">
+          <button type="button" onClick={() => setView("journal")} className={btn}>
+            Журнал записів <span aria-hidden>›</span>
+          </button>
           <button type="button" onClick={exportCsv} disabled={!days.length} className={btn}>
             Зберегти копію (CSV для Excel) <span aria-hidden>↓</span>
           </button>

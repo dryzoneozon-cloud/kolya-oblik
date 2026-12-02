@@ -30,8 +30,20 @@ export function clean(input: unknown): Day {
   };
 }
 
-export async function upsertDays(days: Day[]): Promise<void> {
+type Origin = { source: "manual" | "voice" | "import"; voiceId?: number | null };
+
+export async function upsertDays(days: Day[], origin: Origin = { source: "manual" }): Promise<void> {
   if (!days.length) return;
+  // Спершу журнал: стан до зміни і новий стан. Потім сама зміна.
+  await query(
+    `INSERT INTO day_history (date, action, before, after, source, voice_id)
+     SELECT (x->>'date')::date,
+            CASE WHEN $2 = 'import' THEN 'import' WHEN d.date IS NULL THEN 'create' ELSE 'update' END,
+            CASE WHEN d.date IS NULL THEN NULL ELSE jsonb_build_object('salary', d.salary, 'tips', d.tips, 'cash', d.cash, 'debt', d.debt, 'expenses', d.expenses, 'note', d.note) END,
+            x - 'date', $2, $3::int
+     FROM jsonb_array_elements($1::jsonb) x LEFT JOIN days d ON d.date = (x->>'date')::date`,
+    [JSON.stringify(days), origin.source, origin.voiceId ?? null],
+  );
   await query(
     `INSERT INTO days (date, salary, tips, cash, debt, expenses, note)
      SELECT (x->>'date')::date, (x->>'salary')::int, (x->>'tips')::int, (x->>'cash')::int,
@@ -44,5 +56,11 @@ export async function upsertDays(days: Day[]): Promise<void> {
 }
 
 export async function removeDay(date: string): Promise<void> {
+  await query(
+    `INSERT INTO day_history (date, action, before, source)
+     SELECT d.date, 'delete', jsonb_build_object('salary', d.salary, 'tips', d.tips, 'cash', d.cash, 'debt', d.debt, 'expenses', d.expenses, 'note', d.note), 'manual'
+     FROM days d WHERE d.date = $1::date`,
+    [date],
+  );
   await query(`DELETE FROM days WHERE date = $1::date`, [date]);
 }

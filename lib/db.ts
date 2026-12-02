@@ -37,6 +37,28 @@ async function connect(): Promise<Query> {
     image text NOT NULL DEFAULT '',
     done boolean NOT NULL DEFAULT false
   )`);
+  // Журнал: сирий голосовий ввід (разом зі звуком) і кожна зміна запису. Нічого не видаляється.
+  await q(`CREATE TABLE IF NOT EXISTS voice_log (
+    id serial PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    mode text NOT NULL,
+    mime text NOT NULL DEFAULT '',
+    audio text NOT NULL DEFAULT '',
+    transcript text NOT NULL DEFAULT '',
+    fields jsonb,
+    error text NOT NULL DEFAULT '',
+    model text NOT NULL DEFAULT ''
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS day_history (
+    id serial PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    date date NOT NULL,
+    action text NOT NULL,
+    before jsonb,
+    after jsonb,
+    source text NOT NULL DEFAULT 'manual',
+    voice_id integer
+  )`);
   return q;
 }
 

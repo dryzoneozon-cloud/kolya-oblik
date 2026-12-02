@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { checkPin, endSession, isAuthed, startSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { clean, removeDay, upsertDays } from "@/lib/days";
-import type { Day, Report } from "@/lib/types";
+import type { Day, HistoryItem, Report, VoiceItem } from "@/lib/types";
 import { recognize, type VoiceResult } from "@/lib/voice";
 
 export async function login(_prev: string, form: FormData): Promise<string> {
@@ -36,10 +36,11 @@ async function guarded<T>(fn: () => Promise<T>, fallback = "Не вдалося 
   }
 }
 
-export async function saveDay(input: unknown): Promise<Result<Day>> {
+export async function saveDay(input: unknown, voiceId?: number | null): Promise<Result<Day>> {
   return guarded(async () => {
     const day = clean(input);
-    await upsertDays([day]);
+    const vid = Number.isInteger(voiceId) ? Number(voiceId) : null;
+    await upsertDays([day], { source: vid ? "voice" : "manual", voiceId: vid });
     return day;
   });
 }
@@ -55,7 +56,7 @@ export async function importDays(input: unknown): Promise<Result<Day[]>> {
   return guarded(async () => {
     if (!Array.isArray(input) || input.length > 5000) throw new Error("Некоректний файл");
     const days = input.map(clean);
-    await upsertDays(days);
+    await upsertDays(days, { source: "import" });
     return days;
   });
 }
@@ -88,8 +89,37 @@ export async function setReportDone(id: number, done: boolean): Promise<Result<n
 }
 
 export async function voice(input: { audio: string; mime: string; mode: "day" | "text" }): Promise<Result<VoiceResult>> {
-  return guarded(
-    () => recognize(String(input.audio ?? ""), String(input.mime ?? ""), input.mode === "text" ? "text" : "day"),
-    "Не вдалося розпізнати. Спробуйте ще раз.",
-  );
+  return guarded(async () => {
+    const audio = String(input.audio ?? ""), mime = String(input.mime ?? ""), mode = input.mode === "text" ? "text" : "day";
+    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    // У журнал іде все: звук, що почули, що розклали по полях, і помилка, якщо була.
+    const log = (transcript: string, fields: unknown, error: string) =>
+      query(`INSERT INTO voice_log (mode, mime, audio, transcript, fields, error, model) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7) RETURNING id`, [
+        mode, mime.slice(0, 80), audio.length <= 6_000_000 ? audio : "", transcript, JSON.stringify(fields), error.slice(0, 500), model,
+      ]).then((r) => r[0]?.id as number, () => undefined);
+    try {
+      const res = await recognize(audio, mime, mode);
+      return { ...res, id: await log(res.transcript, res.fields, "") };
+    } catch (e) {
+      await log("", null, e instanceof Error ? e.message : String(e));
+      throw e;
+    }
+  }, "Не вдалося розпізнати. Спробуйте ще раз.");
+}
+
+const KYIV = (col: string) => `to_char(${col} AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM-DD"T"HH24:MI')`;
+
+export async function listJournal(): Promise<Result<{ history: HistoryItem[]; unsaved: VoiceItem[] }>> {
+  return guarded(async () => {
+    const history = (await query(
+      `SELECT h.id, ${KYIV("h.created_at")} AS "createdAt", to_char(h.date, 'YYYY-MM-DD') AS date, h.action, h.before, h.after, h.source,
+              h.voice_id AS "voiceId", v.transcript, v.fields AS heard
+       FROM day_history h LEFT JOIN voice_log v ON v.id = h.voice_id ORDER BY h.id DESC LIMIT 2000`,
+    )) as HistoryItem[];
+    const unsaved = (await query(
+      `SELECT v.id, ${KYIV("v.created_at")} AS "createdAt", v.mode, v.transcript, v.fields AS heard, v.error
+       FROM voice_log v WHERE v.mode = 'day' AND NOT EXISTS (SELECT 1 FROM day_history h WHERE h.voice_id = v.id) ORDER BY v.id DESC LIMIT 500`,
+    )) as VoiceItem[];
+    return { history, unsaved };
+  }, "Не вдалося завантажити журнал.");
 }

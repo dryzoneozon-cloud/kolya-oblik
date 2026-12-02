@@ -1,6 +1,7 @@
 // Розпізнавання голосу через Gemini: аудіо → текст і суми по полях.
 
 export type VoiceResult = {
+  id?: number; // номер у журналі voice_log
   transcript: string;
   fields: Partial<Record<"salary" | "tips" | "cash" | "debt" | "expenses", number>>;
 };
