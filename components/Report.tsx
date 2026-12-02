@@ -60,12 +60,6 @@ export default function Report({ onBack }: { onBack: () => void }) {
     });
   };
 
-  const share = (r: R) => {
-    const body = `Облік, звернення №${r.id}${r.screen ? ` (${r.screen})` : ""}:\n${r.text}`;
-    if (navigator.share) navigator.share({ text: body }).catch(() => {});
-    else navigator.clipboard?.writeText(body).then(() => setMsg("Текст скопійовано."));
-  };
-
   const toggle = (r: R) =>
     start(async () => {
       const res = await setReportDone(r.id, !r.done);
@@ -122,10 +116,7 @@ export default function Report({ onBack }: { onBack: () => void }) {
       {sent && (
         <Card>
           <p role="status" className="font-medium">Записано, звернення №{sent.id}. Дякую!</p>
-          <p className="mt-1 text-sm text-muted">Щоб його побачили швидше, перешліть одним дотиком:</p>
-          <button type="button" onClick={() => share(sent)} className="mt-3 h-11 w-full rounded-lg border border-accent font-medium text-accent">
-            Переслати в месенджер
-          </button>
+          <p className="mt-1 text-sm text-muted">Воно збережене в списку нижче.</p>
         </Card>
       )}
 
@@ -151,7 +142,6 @@ export default function Report({ onBack }: { onBack: () => void }) {
                   <button type="button" onClick={() => toggle(r)} disabled={pending} className="font-medium text-accent">
                     {r.done ? "↺ Повернути в роботу" : "✓ Позначити виправленим"}
                   </button>
-                  <button type="button" onClick={() => share(r)} className="text-muted">Переслати</button>
                 </div>
               </li>
             ))}
