@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { checkPin, endSession, isAuthed, startSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { clean, removeDay, upsertDays } from "@/lib/days";
-import type { Day, HistoryItem, Report, VoiceItem } from "@/lib/types";
+import type { Day, HistoryItem, Op, Report, StatementLog, VoiceItem } from "@/lib/types";
+import { decideOp, importStatement, listOps, listStatements, type ImportResult } from "@/lib/cardops";
 import { recognize, type VoiceResult } from "@/lib/voice";
 
 export async function login(_prev: string, form: FormData): Promise<string> {
@@ -122,4 +123,24 @@ export async function listJournal(): Promise<Result<{ history: HistoryItem[]; un
     )) as VoiceItem[];
     return { history, unsaved };
   }, "Не вдалося завантажити журнал.");
+}
+
+export async function uploadStatement(input: { data: string; filename: string }): Promise<Result<{ result: ImportResult; ops: Op[] }>> {
+  return guarded(async () => {
+    const data = String(input.data ?? "");
+    if (!/^[A-Za-z0-9+/=]+$/.test(data)) throw new Error("Некоректний файл");
+    const result = await importStatement(new Uint8Array(Buffer.from(data, "base64")), String(input.filename ?? ""), "manual");
+    return { result, ops: await listOps() };
+  }, "Не вдалося завантажити виписку.");
+}
+
+export async function answerOp(input: { id: string; status: "expense" | "excluded"; category: string | null; remember: boolean }): Promise<Result<Op[]>> {
+  return guarded(() => {
+    const status = input.status === "excluded" ? "excluded" : "expense";
+    return decideOp(String(input.id ?? ""), status, input.category ?? null, !!input.remember);
+  });
+}
+
+export async function statementsLog(): Promise<Result<StatementLog[]>> {
+  return guarded(() => listStatements(), "Не вдалося завантажити історію виписок.");
 }

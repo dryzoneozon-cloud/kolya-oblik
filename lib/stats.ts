@@ -23,3 +23,10 @@ export function total(list: Day[]) {
 
 export const between = (days: Day[], from: string, to: string) => days.filter((d) => d.date >= from && d.date <= to);
 export const ofMonth = (days: Day[], ym: string) => days.filter((d) => d.date.startsWith(ym));
+
+import type { Op } from "./types";
+
+/** Скільки витрачено з картки за період (лише те, що рахуємо). */
+export const spent = (ops: Op[], from: string, to: string) =>
+  Math.round(ops.reduce((a, o) => (o.status === "expense" && o.date >= from && o.date <= to ? a + o.amount : a), 0));
+export const opCategory = (o: Op) => o.myCategory ?? o.category;

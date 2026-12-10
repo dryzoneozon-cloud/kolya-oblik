@@ -1,13 +1,15 @@
 "use client";
 
-import type { Day } from "@/lib/types";
+import type { Day, Op } from "@/lib/types";
 import { addDays, humanDate, monthTitle, MONTHS_GEN, shiftMonth, uah, WD, WD_FULL, weekday } from "@/lib/format";
-import { between, income, ofMonth, total } from "@/lib/stats";
+import { between, income, ofMonth, spent, total } from "@/lib/stats";
 import { Bars, Card, Kpi, Row, Split } from "./ui";
 
-type Props = { days: Day[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void };
+type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void; onExpenses: () => void };
 
-export default function Home({ days, today, byDate, onEdit }: Props) {
+export default function Home({ days, ops, today, byDate, onEdit, onExpenses }: Props) {
+  const cardSpent = spent(ops, `${today.slice(0, 7)}-01`, today);
+  const questions = ops.filter((o) => o.status === "question").length;
   const ym = today.slice(0, 7);
   const prevYm = shiftMonth(ym, -1);
   const month = total(ofMonth(days, ym));
@@ -70,7 +72,9 @@ export default function Home({ days, today, byDate, onEdit }: Props) {
         <Split cash={month.cash} debt={month.debt} />
         <div className="mt-1 border-t border-line pt-1">
           <Row label="Чай" value={uah(month.tips)} dot="bg-tips" />
-          <Row label="Витрати" value={uah(month.expenses)} dot="bg-expense" />
+          <button type="button" onClick={onExpenses} className="w-full text-left">
+            <Row label={questions ? `Витрати з картки · питань ${questions}` : "Витрати з картки"} value={uah(cardSpent)} dot="bg-expense" />
+          </button>
         </div>
       </Card>
 

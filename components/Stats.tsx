@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { Day } from "@/lib/types";
+import type { Day, Op } from "@/lib/types";
 import { daysInMonth, humanDate, MONTHS, MONTHS_SHORT, monthTitle, shiftMonth, uah, WD, WD_FULL, weekday } from "@/lib/format";
-import { income, ofMonth, total } from "@/lib/stats";
+import { income, ofMonth, spent, total } from "@/lib/stats";
 import { Bars, Card, Kpi, MonthNav, Row, Split, type Bar } from "./ui";
 
 type Mode = "month" | "year" | "all";
@@ -21,7 +21,7 @@ function monthBars(days: Day[], months: string[], withYear: boolean): Bar[] {
   });
 }
 
-export default function Stats({ days, today }: { days: Day[]; today: string }) {
+export default function Stats({ days, ops, today }: { days: Day[]; ops: Op[]; today: string }) {
   const [mode, setMode] = useState<Mode>("month");
   const [ym, setYm] = useState(today.slice(0, 7));
   const [year, setYear] = useState(Number(today.slice(0, 4)));
@@ -86,7 +86,7 @@ export default function Stats({ days, today }: { days: Day[]; today: string }) {
             <Kpi label="Дохід" value={uah(t.income)} hint={`Зарплата ${uah(t.salary)}`} />
             <Kpi label="Середній день" value={uah(t.avg)} hint="Зарплата + чай" />
             <Kpi label="Середній чай" value={uah(t.avgTips)} hint={`Усього ${uah(t.tips)} · ${Math.round((t.tips / t.income) * 100)}% доходу`} />
-            <Kpi label="Робочих днів" value={String(t.worked)} hint={t.expenses ? `Витрати ${uah(t.expenses)}` : "Витрат не записано"} />
+            <Kpi label="Робочих днів" value={String(t.worked)} hint={(() => { const sp = list.length ? spent(ops, list[0].date.slice(0, 7) + "-01", list.at(-1)!.date.slice(0, 7) + "-31") : 0; return sp ? `Витрати з картки ${uah(sp)}` : "Виписок за період немає"; })()} />
           </div>
 
           <Card title={chartTitle}>

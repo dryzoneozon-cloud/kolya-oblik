@@ -59,6 +59,38 @@ async function connect(): Promise<Query> {
     source text NOT NULL DEFAULT 'manual',
     voice_id integer
   )`);
+  // Витрати з картки (лише списання з виписки), правила «запамʼятати» і журнал завантажених виписок.
+  await q(`CREATE TABLE IF NOT EXISTS card_ops (
+    id text PRIMARY KEY,
+    ts timestamp NOT NULL,
+    date date NOT NULL,
+    category text NOT NULL,
+    description text NOT NULL,
+    amount numeric(12,2) NOT NULL,
+    card text NOT NULL DEFAULT '',
+    status text NOT NULL,
+    my_category text,
+    statement_id integer,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    decided_at timestamptz
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS op_rules (
+    key text PRIMARY KEY,
+    status text NOT NULL,
+    my_category text,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await q(`CREATE TABLE IF NOT EXISTS statements (
+    id serial PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    filename text NOT NULL DEFAULT '',
+    source text NOT NULL DEFAULT 'manual',
+    period_from date,
+    period_to date,
+    total integer NOT NULL DEFAULT 0,
+    added integer NOT NULL DEFAULT 0,
+    questions integer NOT NULL DEFAULT 0
+  )`);
   return q;
 }
 

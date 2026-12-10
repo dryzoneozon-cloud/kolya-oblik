@@ -17,7 +17,6 @@ const MONEY: { key: keyof Fields; label: string; hint?: string }[] = [
   { key: "tips", label: "Чай", hint: "Чайові за день" },
   { key: "cash", label: "Видали на руки", hint: "Скільки отримав сьогодні" },
   { key: "debt", label: "Записали в борг", hint: "Рахується сама: зарплата мінус видане" },
-  { key: "expenses", label: "Витрати за день", hint: "Не обовʼязково" },
 ];
 
 type Props = {
@@ -66,7 +65,7 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
     if (key === "debt") setDebtManual(v !== ""); // очистили поле: знову рахуємо самі
   };
 
-  const NAMES = { salary: "зарплата", tips: "чай", cash: "на руки", debt: "в борг", expenses: "витрати" } as const;
+  const NAMES = { salary: "зарплата", tips: "чай", cash: "на руки", debt: "в борг" } as const;
   const applyVoice = ({ id, transcript, fields: p }: VoiceResult) => {
     setVoiceId(id ?? null);
     const found = (Object.keys(NAMES) as (keyof typeof NAMES)[]).filter((k) => p[k] !== undefined);

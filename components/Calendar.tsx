@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { Day } from "@/lib/types";
+import type { Day, Op } from "@/lib/types";
 import { daysInMonth, humanDate, monthTitle, shiftMonth, short, uah, WD, weekday } from "@/lib/format";
-import { income, ofMonth, total } from "@/lib/stats";
+import { income, ofMonth, spent, total } from "@/lib/stats";
 import { Card, MonthNav, Row } from "./ui";
 
-type Props = { days: Day[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void };
+type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void };
 
-export default function Calendar({ days, today, byDate, onEdit }: Props) {
+export default function Calendar({ days, ops, today, byDate, onEdit }: Props) {
   const [ym, setYm] = useState(today.slice(0, 7));
   const list = ofMonth(days, ym);
   const t = total(list);
@@ -59,7 +59,7 @@ export default function Calendar({ days, today, byDate, onEdit }: Props) {
           <Row label="Чай" value={uah(t.tips)} dot="bg-tips" />
           <Row label="Видали на руки" value={uah(t.cash)} />
           <Row label="Записали в борг" value={uah(t.debt)} dot="bg-debt" />
-          <Row label="Витрати" value={uah(t.expenses)} dot="bg-expense" />
+          <Row label="Витрати з картки" value={uah(spent(ops, `${ym}-01`, `${ym}-31`))} dot="bg-expense" />
         </div>
       </Card>
     </div>

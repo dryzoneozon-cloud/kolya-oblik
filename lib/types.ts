@@ -36,3 +36,17 @@ export type HistoryItem = {
 
 /** Голосовий ввід, після якого запис не зберегли (або розпізнавання не вдалося). */
 export type VoiceItem = { id: number; createdAt: string; mode: string; transcript: string; heard: Money | null; error: string };
+
+/** Списання з картки. status: expense — рахуємо, excluded — не рахуємо (перекази собі), question — чекає відповіді. */
+export type Op = {
+  id: string;
+  ts: string;
+  date: string;
+  category: string;
+  myCategory: string | null;
+  description: string;
+  amount: number;
+  status: "expense" | "excluded" | "question";
+};
+
+export type StatementLog = { id: number; createdAt: string; filename: string; source: string; from: string | null; to: string | null; total: number; added: number; questions: number };
