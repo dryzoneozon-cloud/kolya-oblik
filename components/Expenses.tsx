@@ -78,13 +78,16 @@ export default function Expenses({ days, ops, today, onOps, uploadReq = 0, onSta
       <h1 className="text-2xl font-semibold tracking-tight">Витрати</h1>
       <input ref={file} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} className="sr-only" tabIndex={-1} aria-label="Файл виписки" />
 
-      {questions > 0 && (
-        <button type="button" onClick={() => setView("questions")} className="flex items-center justify-between rounded-xl border border-tips bg-surface p-4 text-left">
+      {ops.some((o) => o.asked || o.status === "question") && (
+        <button type="button" onClick={() => setView("questions")}
+          className={`flex items-center justify-between rounded-xl border bg-surface p-4 text-left ${questions ? "border-tips" : "border-line"}`}>
           <span>
-            <span className="block font-semibold">Незрозумілих операцій: {questions}</span>
-            <span className="text-sm text-muted">Скажіть, що це, і вони порахуються</span>
+            <span className="block font-semibold">Питання по виписках</span>
+            <span className="text-sm text-muted">
+              {questions ? `Чекають відповіді: ${questions}` : "Усе розібрано"} · відповідей: {ops.filter((o) => o.asked && o.status !== "question").length}
+            </span>
           </span>
-          <span aria-hidden className="text-xl text-tips">›</span>
+          <span aria-hidden className={`text-xl ${questions ? "text-tips" : "text-muted"}`}>›</span>
         </button>
       )}
 

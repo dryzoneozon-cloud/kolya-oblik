@@ -5,7 +5,7 @@ import { checkPin, endSession, isAuthed, startSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { clean, removeDay, upsertDays } from "@/lib/days";
 import type { Day, HistoryItem, Op, Report, StatementLog, VoiceItem } from "@/lib/types";
-import { decideOp, importStatement, listOps, listStatements, type ImportResult } from "@/lib/cardops";
+import { decideOp, importStatement, listOps, listStatements, reopenOp, type ImportResult } from "@/lib/cardops";
 import { recognize, type VoiceResult } from "@/lib/voice";
 
 export async function login(_prev: string, form: FormData): Promise<string> {
@@ -134,13 +134,17 @@ export async function uploadStatement(input: { data: string; filename: string })
   }, "Не вдалося завантажити виписку.");
 }
 
-export async function answerOp(input: { id: string; status: "expense" | "excluded"; category: string | null; remember: boolean }): Promise<Result<Op[]>> {
+export async function answerOp(input: { id: string; status: "expense" | "excluded"; category: string | null; remember: boolean; note?: string | null }): Promise<Result<Op[]>> {
   return guarded(() => {
     const status = input.status === "excluded" ? "excluded" : "expense";
-    return decideOp(String(input.id ?? ""), status, input.category ?? null, !!input.remember);
+    return decideOp(String(input.id ?? ""), status, input.category ?? null, !!input.remember, input.note ?? null);
   });
 }
 
 export async function statementsLog(): Promise<Result<StatementLog[]>> {
   return guarded(() => listStatements(), "Не вдалося завантажити історію виписок.");
+}
+
+export async function reopenQuestion(id: string): Promise<Result<Op[]>> {
+  return guarded(() => reopenOp(String(id ?? "")));
 }

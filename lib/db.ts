@@ -1,7 +1,7 @@
 type Row = Record<string, unknown>;
 type Query = (text: string, params?: unknown[]) => Promise<Row[]>;
 
-const g = globalThis as unknown as { __oblikDb?: Promise<Query> };
+const g = globalThis as unknown as { __oblikDb?: Promise<Query>; __oblikSchema?: Promise<void>; __oblikSchemaV?: number };
 
 async function connect(): Promise<Query> {
   let q: Query;
@@ -18,6 +18,13 @@ async function connect(): Promise<Query> {
     const pg = new PGlite(process.env.PGLITE_DIR ?? ".data/pg");
     q = async (text, params = []) => (await pg.query<Row>(text, params)).rows;
   }
+  return q;
+}
+
+// Версія схеми: змініть, коли додаєте таблиці чи колонки, і її застосує навіть уже відкрите підключення.
+const SCHEMA = 6;
+
+async function migrate(q: Query) {
   await q(`CREATE TABLE IF NOT EXISTS days (
     date date PRIMARY KEY,
     salary integer NOT NULL DEFAULT 0,
@@ -74,6 +81,10 @@ async function connect(): Promise<Query> {
     created_at timestamptz NOT NULL DEFAULT now(),
     decided_at timestamptz
   )`);
+  // Облік відповідей по виписці: чи питали про операцію, пояснення Колі.
+  await q(`ALTER TABLE card_ops ADD COLUMN IF NOT EXISTS asked boolean NOT NULL DEFAULT false`);
+  await q(`ALTER TABLE card_ops ADD COLUMN IF NOT EXISTS answer_note text`);
+  await q(`UPDATE card_ops SET asked = true WHERE NOT asked AND (status = 'question' OR decided_at IS NOT NULL)`);
   await q(`CREATE TABLE IF NOT EXISTS op_rules (
     key text PRIMARY KEY,
     status text NOT NULL,
@@ -91,13 +102,18 @@ async function connect(): Promise<Query> {
     added integer NOT NULL DEFAULT 0,
     questions integer NOT NULL DEFAULT 0
   )`);
-  return q;
 }
 
 export async function query(text: string, params?: unknown[]): Promise<Row[]> {
   g.__oblikDb ??= connect();
   try {
-    return await (await g.__oblikDb)(text, params);
+    const q = await g.__oblikDb;
+    if (g.__oblikSchemaV !== SCHEMA) {
+      g.__oblikSchemaV = SCHEMA;
+      g.__oblikSchema = migrate(q).catch((e) => { g.__oblikSchemaV = undefined; throw e; });
+    }
+    await g.__oblikSchema;
+    return await q(text, params);
   } catch (e) {
     if (!(await g.__oblikDb.catch(() => null))) g.__oblikDb = undefined;
     throw e;

@@ -47,6 +47,9 @@ export type Op = {
   description: string;
   amount: number;
   status: "expense" | "excluded" | "question";
+  asked: boolean; // операція була в питаннях по виписці
+  answerNote: string | null; // пояснення: що це за операція
+  decidedAt: string | null; // коли відповіли
 };
 
 export type StatementLog = { id: number; createdAt: string; filename: string; source: string; from: string | null; to: string | null; total: number; added: number; questions: number };
