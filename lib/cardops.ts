@@ -1,6 +1,7 @@
 import { query } from "./db";
 import { needsQuestion, parseStatement, ruleKey } from "./statement";
 import type { Op, StatementLog } from "./types";
+import type { LastStatement } from "./due";
 
 const COLS = `id, to_char(ts, 'YYYY-MM-DD"T"HH24:MI') AS ts, to_char(date, 'YYYY-MM-DD') AS date, category, my_category AS "myCategory",
   description, amount::float8 AS amount, status`;
@@ -63,4 +64,11 @@ export async function decideOp(id: string, status: "expense" | "excluded", categ
     }
   }
   return listOps();
+}
+
+export async function lastStatement(): Promise<LastStatement> {
+  const [r] = await query(
+    `SELECT to_char(max(period_to), 'YYYY-MM-DD') AS "to", to_char(max((created_at AT TIME ZONE 'Europe/Kyiv')::date), 'YYYY-MM-DD') AS received FROM statements WHERE total > 0 OR added > 0`,
+  );
+  return { to: (r?.to as string) ?? null, received: (r?.received as string) ?? null };
 }

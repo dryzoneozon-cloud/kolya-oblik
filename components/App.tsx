@@ -8,6 +8,8 @@ import Calendar from "./Calendar";
 import Stats from "./Stats";
 import More from "./More";
 import Expenses from "./Expenses";
+import { StatementBanner, StatementNag } from "./StatementNag";
+import { statementDue, type LastStatement } from "@/lib/due";
 import DaySheet from "./DaySheet";
 import Guide from "./Guide";
 
@@ -20,7 +22,10 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "more", label: "Ще", icon: "M5 12h.01M12 12h.01M19 12h.01" },
 ];
 
-export default function App({ initialDays, initialOps, serverToday }: { initialDays: Day[]; initialOps: Op[]; serverToday: string }) {
+export default function App({ initialDays, initialOps, initialLast, serverToday }: { initialDays: Day[]; initialOps: Op[]; initialLast: LastStatement; serverToday: string }) {
+  const [last, setLast] = useState(initialLast);
+  const [nagHidden, setNagHidden] = useState(false);
+  const [uploadReq, setUploadReq] = useState(0);
   const [days, setDays] = useState(initialDays);
   const [ops, setOps] = useState(initialOps);
   const [today, setToday] = useState(serverToday);
@@ -29,13 +34,16 @@ export default function App({ initialDays, initialOps, serverToday }: { initialD
   const [guide, setGuide] = useState<"first" | "help" | null>(null);
 
   useEffect(() => {
-    const sync = () => document.visibilityState === "visible" && setToday(localToday());
+    // Для перевірки на компʼютері: ?today=2026-12-29 (лише не в production).
+    const fake = process.env.NODE_ENV !== "production" ? new URLSearchParams(location.search).get("today") : null;
+    const sync = () => document.visibilityState === "visible" && setToday(fake ?? localToday());
     sync();
     if (!localStorage.getItem("oblik_guide_seen")) setGuide("first");
     document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
   }, []);
 
+  const due = statementDue(today, last);
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const merge = (list: Day[]) =>
     setDays((prev) => {
@@ -62,10 +70,11 @@ export default function App({ initialDays, initialOps, serverToday }: { initialD
   return (
     <div className="mx-auto min-h-dvh max-w-[480px]">
       <main className="px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+        {due && nagHidden && <StatementBanner ym={due} onOpen={() => setNagHidden(false)} />}
         {tab === "home" && <Home days={days} ops={ops} today={today} byDate={byDate} onEdit={setEditing} onExpenses={() => setTab("exp")} />}
         {tab === "cal" && <Calendar days={days} ops={ops} today={today} byDate={byDate} onEdit={setEditing} />}
         {tab === "stats" && <Stats days={days} ops={ops} today={today} />}
-        {tab === "exp" && <Expenses days={days} ops={ops} today={today} onOps={setOps} />}
+        {tab === "exp" && <Expenses days={days} ops={ops} today={today} onOps={setOps} uploadReq={uploadReq} onStatement={(to) => setLast((l) => ({ to: to && (!l.to || to > l.to) ? to : l.to, received: today }))} />}
         {tab === "more" && <More days={days} onImported={merge} onGuide={() => setGuide("help")} />}
       </main>
 
@@ -87,6 +96,14 @@ export default function App({ initialDays, initialOps, serverToday }: { initialD
           {TABS.slice(2).map(tabBtn)}
         </div>
       </nav>
+
+      {due && !nagHidden && !guide && (
+        <StatementNag
+          ym={due}
+          onLater={() => setNagHidden(true)}
+          onUpload={() => { setNagHidden(true); setTab("exp"); setUploadReq((n) => n + 1); }}
+        />
+      )}
 
       {guide && (
         <Guide

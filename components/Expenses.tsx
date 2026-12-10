@@ -17,9 +17,9 @@ const toBase64 = (f: File) =>
     r.readAsDataURL(f);
   });
 
-type Props = { days: Day[]; ops: Op[]; today: string; onOps: (o: Op[]) => void };
+type Props = { days: Day[]; ops: Op[]; today: string; onOps: (o: Op[]) => void; uploadReq?: number; onStatement?: (to: string) => void };
 
-export default function Expenses({ days, ops, today, onOps }: Props) {
+export default function Expenses({ days, ops, today, onOps, uploadReq = 0, onStatement }: Props) {
   const lastWithOps = ops.find((o) => o.status !== "question")?.date.slice(0, 7);
   const [ym, setYm] = useState(lastWithOps ?? today.slice(0, 7));
   const [view, setView] = useState<"main" | "questions">("main");
@@ -30,6 +30,8 @@ export default function Expenses({ days, ops, today, onOps }: Props) {
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => { statementsLog().then((r) => r.ok && setLog(r.data)); }, [ops.length]);
+  // Кнопка «Завантажити вручну» з вікна-нагадування одразу відкриває вибір файлу.
+  useEffect(() => { if (uploadReq) file.current?.click(); }, [uploadReq]);
 
   const questions = ops.filter((o) => o.status === "question").length;
   const categories = [...new Set(ops.filter((o) => o.status === "expense").map(opCategory))].sort();
@@ -57,6 +59,7 @@ export default function Expenses({ days, ops, today, onOps }: Props) {
       if (!res.ok) return setMsg(res.error);
       const r = res.data.result;
       onOps(res.data.ops);
+      onStatement?.(r.to);
       if (r.to) setYm(r.to.slice(0, 7));
       setMsg(`Виписка ${humanDate(r.from)} — ${humanDate(r.to)}: нових списань ${r.added} з ${r.total}${r.added < r.total ? " (решта вже були)" : ""}. Поступлення пропущено: ${r.skippedIncome}.${r.questions ? ` Питань: ${r.questions}.` : ""}`);
     });
