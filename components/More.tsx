@@ -7,7 +7,7 @@ import { Card } from "./ui";
 import Report from "./Report";
 import Journal from "./Journal";
 
-export default function More({ days, onImported, onGuide }: { days: Day[]; onImported: (d: Day[]) => void; onGuide: () => void }) {
+export default function More({ days, onImported, onGuide, onBack }: { days: Day[]; onImported: (d: Day[]) => void; onGuide: () => void; onBack: () => void }) {
   const [view, setView] = useState<"menu" | "report" | "journal">("menu");
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
@@ -47,7 +47,10 @@ export default function More({ days, onImported, onGuide }: { days: Day[]; onImp
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">Ще</h1>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={onBack} aria-label="Назад" className="grid size-11 place-items-center rounded-lg border border-line bg-surface text-xl">‹</button>
+        <h1 className="text-2xl font-semibold tracking-tight">Ще</h1>
+      </div>
       <Card title="Допомога">
         <div className="flex flex-col gap-2">
           <button type="button" onClick={onGuide} className={btn}>

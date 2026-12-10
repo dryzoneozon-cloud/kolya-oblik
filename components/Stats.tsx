@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Day, Op } from "@/lib/types";
 import { daysInMonth, humanDate, MONTHS, MONTHS_SHORT, monthTitle, shiftMonth, uah, WD, WD_FULL, weekday } from "@/lib/format";
 import { income, ofMonth, spent, total } from "@/lib/stats";
-import { Bars, Card, Kpi, MonthNav, Row, Split, type Bar } from "./ui";
+import { Bars, Card, Kpi, MonthNav, PageHeader, Row, Split, type Bar } from "./ui";
 
 type Mode = "month" | "year" | "all";
 const MODES: { id: Mode; label: string }[] = [
@@ -21,7 +21,7 @@ function monthBars(days: Day[], months: string[], withYear: boolean): Bar[] {
   });
 }
 
-export default function Stats({ days, ops, today }: { days: Day[]; ops: Op[]; today: string }) {
+export default function Stats({ days, ops, today, onMore }: { days: Day[]; ops: Op[]; today: string; onMore: () => void }) {
   const [mode, setMode] = useState<Mode>("month");
   const [ym, setYm] = useState(today.slice(0, 7));
   const [year, setYear] = useState(Number(today.slice(0, 4)));
@@ -63,7 +63,7 @@ export default function Stats({ days, ops, today }: { days: Day[]; ops: Op[]; to
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">Статистика</h1>
+      <PageHeader title="Статистика" onMore={onMore} />
 
       <div role="group" aria-label="Період" className="grid grid-cols-3 gap-1 rounded-lg bg-surface-2 p-1">
         {MODES.map((m) => (

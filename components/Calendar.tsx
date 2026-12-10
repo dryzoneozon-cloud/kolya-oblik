@@ -4,11 +4,11 @@ import { useState } from "react";
 import type { Day, Op } from "@/lib/types";
 import { daysInMonth, humanDate, monthTitle, shiftMonth, short, uah, WD, weekday } from "@/lib/format";
 import { income, ofMonth, spent, total } from "@/lib/stats";
-import { Card, MonthNav, Row } from "./ui";
+import { Card, MonthNav, PageHeader, Row } from "./ui";
 
-type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void };
+type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void; onMore: () => void };
 
-export default function Calendar({ days, ops, today, byDate, onEdit }: Props) {
+export default function Calendar({ days, ops, today, byDate, onEdit, onMore }: Props) {
   const [ym, setYm] = useState(today.slice(0, 7));
   const list = ofMonth(days, ym);
   const t = total(list);
@@ -18,7 +18,7 @@ export default function Calendar({ days, ops, today, byDate, onEdit }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="sr-only">Календар</h1>
+      <PageHeader title="Календар" onMore={onMore} />
       <MonthNav title={monthTitle(ym)} onPrev={() => setYm(shiftMonth(ym, -1))} onNext={() => setYm(shiftMonth(ym, 1))} nextDisabled={ym >= today.slice(0, 7)} />
 
       <Card className="!p-2">

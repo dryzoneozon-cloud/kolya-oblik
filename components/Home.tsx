@@ -3,11 +3,11 @@
 import type { Day, Op } from "@/lib/types";
 import { addDays, humanDate, monthTitle, MONTHS_GEN, shiftMonth, uah, WD, WD_FULL, weekday } from "@/lib/format";
 import { between, income, ofMonth, spent, total } from "@/lib/stats";
-import { Bars, Card, Kpi, Row, Split } from "./ui";
+import { Bars, Card, Kpi, PageHeader, Row, Split } from "./ui";
 
-type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void; onExpenses: () => void };
+type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void; onExpenses: () => void; onMore: () => void };
 
-export default function Home({ days, ops, today, byDate, onEdit, onExpenses }: Props) {
+export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onMore }: Props) {
   const cardSpent = spent(ops, `${today.slice(0, 7)}-01`, today);
   const questions = ops.filter((o) => o.status === "question").length;
   const ym = today.slice(0, 7);
@@ -28,10 +28,7 @@ export default function Home({ days, ops, today, byDate, onEdit, onExpenses }: P
 
   return (
     <div className="flex flex-col gap-3">
-      <header className="pb-1">
-        <p className="text-sm text-muted">{WD_FULL[weekday(today)]}, {humanDate(today)}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{monthTitle(ym)}</h1>
-      </header>
+      <PageHeader sub={`${WD_FULL[weekday(today)]}, ${humanDate(today)}`} title={monthTitle(ym)} onMore={onMore} />
 
       <section className="rounded-xl bg-accent p-5 text-on-accent">
         <p className="text-sm opacity-85">Дохід за місяць</p>

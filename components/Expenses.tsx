@@ -6,7 +6,7 @@ import { answerOp, statementsLog, uploadStatement } from "@/app/actions";
 import { humanDate, monthTitle, shiftMonth, uah } from "@/lib/format";
 import { daysInMonth } from "@/lib/format";
 import { ofMonth, opCategory, total } from "@/lib/stats";
-import { Card, MonthNav, Row } from "./ui";
+import { Card, MonthNav, PageHeader, Row } from "./ui";
 import Questions from "./Questions";
 
 const toBase64 = (f: File) =>
@@ -17,9 +17,9 @@ const toBase64 = (f: File) =>
     r.readAsDataURL(f);
   });
 
-type Props = { days: Day[]; ops: Op[]; today: string; onOps: (o: Op[]) => void; uploadReq?: number; onStatement?: (to: string) => void };
+type Props = { days: Day[]; ops: Op[]; today: string; onOps: (o: Op[]) => void; uploadReq?: number; onStatement?: (to: string) => void; onMore: () => void };
 
-export default function Expenses({ days, ops, today, onOps, uploadReq = 0, onStatement }: Props) {
+export default function Expenses({ days, ops, today, onOps, uploadReq = 0, onStatement, onMore }: Props) {
   const lastWithOps = ops.find((o) => o.status !== "question")?.date.slice(0, 7);
   const [ym, setYm] = useState(lastWithOps ?? today.slice(0, 7));
   const [view, setView] = useState<"main" | "questions">("main");
@@ -75,7 +75,7 @@ export default function Expenses({ days, ops, today, onOps, uploadReq = 0, onSta
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">Витрати</h1>
+      <PageHeader title="Витрати" onMore={onMore} />
       <input ref={file} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} className="sr-only" tabIndex={-1} aria-label="Файл виписки" />
 
       {ops.some((o) => o.asked || o.status === "question") && (

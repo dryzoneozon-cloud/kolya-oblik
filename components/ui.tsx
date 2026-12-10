@@ -117,3 +117,20 @@ export function MonthNav({ title, onPrev, onNext, nextDisabled }: { title: strin
     </div>
   );
 }
+
+/** Заголовок екрана: назва зліва, кнопка «Ще» (меню) справа. */
+export function PageHeader({ title, sub, onMore }: { title: string; sub?: string; onMore?: () => void }) {
+  return (
+    <header className="flex items-start justify-between gap-3 pb-1">
+      <div className="min-w-0">
+        {sub && <p className="text-sm text-muted">{sub}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      </div>
+      {onMore && (
+        <button type="button" onClick={onMore} aria-label="Ще: допомога, журнал, налаштування" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted">
+          <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+        </button>
+      )}
+    </header>
+  );
+}
