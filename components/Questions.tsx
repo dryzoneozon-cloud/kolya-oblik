@@ -91,11 +91,13 @@ function Question({ op, categories, onOps }: { op: Op; categories: string[]; onO
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const opts = [...new Set([cat, ...categories, "Перекази людям"])];
+  const opts = [...new Set([...categories, "Перекази людям", "Особисте", "Кредит"].filter(Boolean))];
 
   const answer = (status: "expense" | "excluded") =>
     start(async () => {
-      const res = await answerOp({ id: op.id, status, category: status === "expense" && cat !== op.category ? cat : null, remember, note });
+      const c = cat.trim();
+      if (status === "expense" && !c) return setError("Вкажіть категорію витрати");
+      const res = await answerOp({ id: op.id, status, category: status === "expense" && c !== op.category ? c : null, remember, note });
       if (!res.ok) return setError(res.error);
       onOps(res.data);
     });
@@ -108,10 +110,15 @@ function Question({ op, categories, onOps }: { op: Op; categories: string[]; onO
       <label htmlFor={`n-${op.id}`} className="mt-3 block text-sm text-muted">Що це? (коротко, для обліку)</label>
       <input id={`n-${op.id}`} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Наприклад: переказ собі на Gold"
         className="mt-1 h-12 w-full rounded-lg border border-line bg-bg px-3 text-base" />
-      <label htmlFor={`c-${op.id}`} className="mt-3 block text-sm text-muted">Якщо це витрата, то яка</label>
-      <select id={`c-${op.id}`} value={cat} onChange={(e) => setCat(e.target.value)} className="mt-1 h-12 w-full rounded-lg border border-line bg-bg px-3 text-base">
-        {opts.map((c) => <option key={c} value={c}>{c}</option>)}
-      </select>
+      <label htmlFor={`c-${op.id}`} className="mt-3 block text-sm text-muted">Якщо це витрата, то яка (виберіть або впишіть нову)</label>
+      <input id={`c-${op.id}`} list={`l-${op.id}`} value={cat} maxLength={40} onChange={(e) => setCat(e.target.value)} onFocus={(e) => e.target.select()}
+        className="mt-1 h-12 w-full rounded-lg border border-line bg-bg px-3 text-base" />
+      <datalist id={`l-${op.id}`}>{opts.map((c) => <option key={c} value={c} />)}</datalist>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {opts.filter((c) => c !== cat).slice(0, 6).map((c) => (
+          <button key={c} type="button" onClick={() => setCat(c)} className="h-8 rounded-full border border-line px-3 text-xs">{c}</button>
+        ))}
+      </div>
       <label className="mt-3 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-5 accent-[var(--accent)]" />
         Запамʼятати для схожих операцій
