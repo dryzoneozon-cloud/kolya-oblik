@@ -143,7 +143,7 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
 
         <div>
           <label htmlFor="f-date" className="mb-1 block text-sm text-muted">Дата</label>
-          <input id="f-date" type="date" value={date} max={today} onChange={(e) => changeDate(e.target.value)} className={input} />
+          <input id="f-date" type="date" value={date} max={today} onChange={(e) => changeDate(e.target.value)} className={`${input} block appearance-none text-left [&::-webkit-date-and-time-value]:text-left`} />
         </div>
 
         <div>
