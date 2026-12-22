@@ -7,6 +7,11 @@ import { Bars, Card, Kpi, PageHeader, Row, Split } from "./ui";
 
 type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void; onExpenses: () => void; onMore: () => void };
 
+/** Вихідні Колі: понеділок і четвер (0 = понеділок). */
+const DAYS_OFF = [0, 3];
+/** Скільки днів назад нагадувати про незаписаний робочий день. */
+const MISSED_WINDOW = 7;
+
 export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onMore }: Props) {
   const cardSpent = spent(ops, `${today.slice(0, 7)}-01`, today);
   const questions = ops.filter((o) => o.status === "question").length;
@@ -24,6 +29,10 @@ export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onM
     const d = byDate.get(date);
     return { key: date, label: String(Number(date.slice(8))), title: `${WD[weekday(date)]}, ${humanDate(date)}`, salary: d?.salary ?? 0, tips: d?.tips ?? 0 };
   });
+  // Минулі робочі дні без запису, найсвіжіший перший.
+  const missed = Array.from({ length: MISSED_WINDOW }, (_, i) => addDays(today, -i - 1)).filter(
+    (date) => !DAYS_OFF.includes(weekday(date)) && !byDate.has(date) && days.length > 0 && date > days[0].date,
+  );
   const recent = days.slice(-5).reverse();
 
   return (
@@ -60,6 +69,16 @@ export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onM
         <Kpi label="Цей тиждень" value={uah(week.income)} hint={`Робочих днів: ${week.worked}`} />
         <Kpi label="Середній день" value={uah(month.avg)} hint={`За місяць · днів: ${month.worked}`} />
       </div>
+
+      {missed.map((date) => (
+        <button key={date} type="button" onClick={() => onEdit(date)} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-tips bg-surface px-4 py-3 text-left">
+          <span>
+            <span className="block text-sm text-muted">Не записано зарплату</span>
+            <span className="font-semibold">{WD_FULL[weekday(date)]}, {humanDate(date)}</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-accent">+ Записати</span>
+        </button>
+      ))}
 
       <Card title="Останні 14 днів">
         <Bars items={last14} hint="Торкніться стовпчика, щоб побачити суму" />
