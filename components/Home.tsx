@@ -33,6 +33,7 @@ export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onM
   const missed = Array.from({ length: MISSED_WINDOW }, (_, i) => addDays(today, -i - 1)).filter(
     (date) => !DAYS_OFF.includes(weekday(date)) && !byDate.has(date) && days.length > 0 && date > days[0].date,
   );
+  const forgot = missed[0]; // одна кнопка: запише цей день, і зʼявиться наступний пропущений
   const recent = days.slice(-5).reverse();
 
   return (
@@ -65,20 +66,22 @@ export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onM
         </button>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Kpi label="Цей тиждень" value={uah(week.income)} hint={`Робочих днів: ${week.worked}`} />
-        <Kpi label="Середній день" value={uah(month.avg)} hint={`За місяць · днів: ${month.worked}`} />
+      <div className={forgot ? "grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] gap-2" : "grid grid-cols-2 gap-3"}>
+        <Kpi compact={!!forgot} label="Цей тиждень" value={uah(week.income)} hint={`Робочих днів: ${week.worked}`} />
+        {forgot && (
+          <button
+            type="button"
+            onClick={() => onEdit(forgot)}
+            aria-label={`Не записано зарплату: ${WD_FULL[weekday(forgot)]}, ${humanDate(forgot)}. Записати`}
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-tips bg-tips/10 px-1 py-2 text-center"
+          >
+            <span aria-hidden className="grid size-8 place-items-center rounded-full bg-tips text-xl font-semibold leading-none text-bg">+</span>
+            <span className="text-sm font-semibold">{WD[weekday(forgot)]}, {Number(forgot.slice(8))}</span>
+            <span className="text-[11px] leading-tight text-tips">{missed.length > 1 ? `забули ${missed.length}` : "забули"}</span>
+          </button>
+        )}
+        <Kpi compact={!!forgot} label="Середній день" value={uah(month.avg)} hint={forgot ? `Днів: ${month.worked}` : `За місяць · днів: ${month.worked}`} />
       </div>
-
-      {missed.map((date) => (
-        <button key={date} type="button" onClick={() => onEdit(date)} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-tips bg-surface px-4 py-3 text-left">
-          <span>
-            <span className="block text-sm text-muted">Не записано зарплату</span>
-            <span className="font-semibold">{WD_FULL[weekday(date)]}, {humanDate(date)}</span>
-          </span>
-          <span className="shrink-0 text-sm font-semibold text-accent">+ Записати</span>
-        </button>
-      ))}
 
       <Card title="Останні 14 днів">
         <Bars items={last14} hint="Торкніться стовпчика, щоб побачити суму" />

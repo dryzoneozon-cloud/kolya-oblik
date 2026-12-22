@@ -12,11 +12,11 @@ export function Card({ title, children, className = "" }: { title?: string; chil
   );
 }
 
-export function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function Kpi({ label, value, hint, compact }: { label: string; value: string; hint?: string; compact?: boolean }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
+    <div className={`min-w-0 rounded-xl border border-line bg-surface ${compact ? "whitespace-nowrap px-2.5 py-4" : "p-4"}`}>
       <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+      <p className={`mt-1 font-semibold tabular-nums ${compact ? "text-lg" : "text-xl"}`}>{value}</p>
       {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
     </div>
   );
