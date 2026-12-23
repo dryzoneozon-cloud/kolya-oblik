@@ -13,6 +13,7 @@ const admin = await import("../lib/admin");
 const limit = await import("../lib/limit");
 const token = await import("../lib/token");
 const { originLabel } = await import("../lib/origin");
+const auth = await import("../lib/adminauth");
 
 const TODAY = "2026-12-23";
 const day = (date: string) => days.getDay(date);
@@ -37,20 +38,19 @@ test("міграція: копія даних перед змінами і ст�
 });
 
 test("токени: сесія адміністратора не відкриває кабінет Колі і навпаки", () => {
-  const env = { AUTH_SECRET: "s".repeat(32), APP_PIN: "1234", ADMIN_LOGIN: "admin", ADMIN_PASSWORD: "довгий-пароль" };
-  const kKey = token.roleKey("kolya", env)!, aKey = token.roleKey("admin", env)!;
+  const env = { AUTH_SECRET: "s".repeat(32), APP_PIN: "1234" };
+  const kKey = token.roleKey("kolya", env)!, aKey = token.roleKey("admin", env, "hash1")!;
   const a = token.makeToken(aKey, "admin", 3600);
   const k = token.makeToken(kKey, "kolya", 3600);
   assert.ok(token.checkToken(a, aKey, "admin"));
   assert.ok(token.checkToken(k, kKey, "kolya"));
   assert.equal(token.checkToken(a, kKey, "kolya"), false);
   assert.equal(token.checkToken(k, aKey, "admin"), false);
-  // Зміна пароля адміністратора скидає її сесію.
-  assert.equal(token.checkToken(a, token.roleKey("admin", { ...env, ADMIN_PASSWORD: "новий" }), "admin"), false);
-  // Прострочена сесія не діє.
+  // Новий пароль (інший хеш) скидає її вхід.
+  assert.equal(token.checkToken(a, token.roleKey("admin", env, "hash2"), "admin"), false);
   assert.equal(token.checkToken(token.makeToken(aKey, "admin", 10, Date.now() - 60_000), aKey, "admin"), false);
-  // Без логіна й пароля в налаштуваннях вхід адміністратора вимкнено.
-  assert.equal(token.roleKey("admin", { AUTH_SECRET: "x" }), null);
+  // Пароль ще не створено — вхід адміністратора вимкнено.
+  assert.equal(token.roleKey("admin", env, null), null);
 });
 
 test("токен Колі сумісний зі старим форматом: оновлення не викидає його з застосунку", async () => {
@@ -61,12 +61,25 @@ test("токен Колі сумісний зі старим форматом: �
   assert.ok(token.checkToken(old, token.roleKey("kolya", env), "kolya"));
 });
 
-test("логін і пароль адміністратора", () => {
-  const env = { ADMIN_LOGIN: "Admin", ADMIN_PASSWORD: "пароль-123" };
-  assert.ok(token.checkAdminCredentials("admin ", "пароль-123", env));
-  assert.equal(token.checkAdminCredentials("admin", "пароль-12", env), false);
-  assert.equal(token.checkAdminCredentials("other", "пароль-123", env), false);
-  assert.equal(token.checkAdminCredentials("admin", "", {}), false);
+test("пароль адміністратора створює Коля: у базі лише хеш, новий пароль скасовує старий", async () => {
+  assert.equal(await auth.getAdminAuth(), null);
+  assert.equal(auth.checkAdminPassword(null, "admin", "x"), false);
+  const first = await auth.setAdminAuth("Admin");
+  assert.equal(first.login, "admin");
+  assert.match(first.password, /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+  const row = (await query(`SELECT * FROM admin_auth`))[0] as Record<string, string>;
+  assert.ok(!JSON.stringify(row).includes(first.password), "пароль не зберігається відкрито");
+  let a = await auth.getAdminAuth();
+  assert.ok(auth.checkAdminPassword(a, "ADMIN ", first.password + " "));
+  assert.equal(auth.checkAdminPassword(a, "admin", "wrong"), false);
+  assert.equal(auth.checkAdminPassword(a, "other", first.password), false);
+  const second = await auth.setAdminAuth("admin");
+  a = await auth.getAdminAuth();
+  assert.equal(auth.checkAdminPassword(a, "admin", first.password), false);
+  assert.ok(auth.checkAdminPassword(a, "admin", second.password));
+  await assert.rejects(auth.setAdminAuth("я"), /логін/);
+  await auth.removeAdminAuth();
+  assert.equal(await auth.getAdminAuth(), null);
 });
 
 test("обмеження підбору: 5 невдалих з однієї адреси — блок, інша адреса ще може", async () => {

@@ -6,6 +6,7 @@ import { importDays, logout } from "@/app/actions";
 import { Card } from "./ui";
 import Report from "./Report";
 import Journal from "./Journal";
+import AdminAccess from "./AdminAccess";
 
 export default function More({ days, onImported, onGuide, onBack, onRequests }: { days: Day[]; onImported: (d: Day[]) => void; onGuide: () => void; onBack: () => void; onRequests: () => void }) {
   const [view, setView] = useState<"menu" | "report" | "journal">("menu");
@@ -82,6 +83,7 @@ export default function More({ days, onImported, onGuide, onBack, onRequests }: 
           {msg && <p role="status" className="text-sm text-muted">{msg}</p>}
         </div>
       </Card>
+      <AdminAccess />
       <form action={logout}>
         <button type="submit" className={`${btn} bg-surface text-expense`}>Вийти</button>
       </form>

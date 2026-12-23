@@ -1,20 +1,21 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { adminConfigured, clientIp, endAdminSession, isAdmin, startAdminSession } from "@/lib/auth";
-import { checkAdminCredentials } from "@/lib/token";
+import { clientIp, endAdminSession, isAdmin, startAdminSession } from "@/lib/auth";
+import { checkAdminPassword, getAdminAuth } from "@/lib/adminauth";
 import { clearFails, isLocked, recordFail } from "@/lib/limit";
 import { addAdminEntry, addFixRequest } from "@/lib/admin";
 
 /** Дії адміністратора: вхід, запис дня (дата, зарплата, борг) і запит на виправлення. Більше нічого. */
 
 export async function adminLogin(_prev: string, form: FormData): Promise<string> {
-  if (!adminConfigured()) return "Вхід адміністратора ще не налаштовано. Напишіть Колі.";
+  const auth = await getAdminAuth();
+  if (!auth) return "Вхід адміністратора ще не налаштовано. Напишіть Колі.";
   const login = String(form.get("login") ?? "").slice(0, 100);
   const password = String(form.get("password") ?? "").slice(0, 200);
   const ip = await clientIp();
   if (await isLocked("admin", ip)) return "Забагато невдалих спроб. Зачекайте 10 хвилин.";
-  if (!login || !password || !checkAdminCredentials(login, password, process.env)) {
+  if (!login || !password || !checkAdminPassword(auth, login, password)) {
     await recordFail("admin", ip);
     await new Promise((r) => setTimeout(r, 1000));
     return "Невірний логін або пароль";

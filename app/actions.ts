@@ -7,6 +7,7 @@ import { clean, getDay, listDays, removeDay, upsertDays } from "@/lib/days";
 import type { AdminEntry, Day, FixRequest, HistoryItem, Op, Report, StatementLog, VoiceItem } from "@/lib/types";
 import { afterKolyaDelete, afterKolyaSave, fixByRequest, listConflicts, listFixRequests, rejectRequest, resolveConflict } from "@/lib/admin";
 import { clearFails, isLocked, recordFail } from "@/lib/limit";
+import { getAdminAuth, removeAdminAuth, setAdminAuth } from "@/lib/adminauth";
 import { decideOp, importStatement, listOps, listStatements, reopenOp, type ImportResult } from "@/lib/cardops";
 import { recognize, type VoiceResult } from "@/lib/voice";
 
@@ -197,4 +198,21 @@ export async function declineRequest(id: number): Promise<Result<AdminInbox>> {
 /** Свіжі дані, коли застосунок знову відкрили. */
 export async function syncState(): Promise<Result<{ days: Day[] } & AdminInbox>> {
   return guarded(async () => ({ days: await listDays(), conflicts: await listConflicts(), requests: await listFixRequests() }), "Не вдалося оновити.");
+}
+
+/** Вхід адміністратора: який логін зараз (пароль не показуємо — його знає лише той, хто створив). */
+export async function adminAccess(): Promise<Result<{ login: string | null }>> {
+  return guarded(async () => ({ login: (await getAdminAuth())?.login ?? null }), "Не вдалося завантажити.");
+}
+
+/** Новий пароль адміністратора. Показується один раз, старий одразу перестає діяти. */
+export async function newAdminPassword(login: string): Promise<Result<{ login: string; password: string }>> {
+  return guarded(() => setAdminAuth(String(login ?? "admin")));
+}
+
+export async function disableAdmin(): Promise<Result<null>> {
+  return guarded(async () => {
+    await removeAdminAuth();
+    return null;
+  });
 }

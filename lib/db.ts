@@ -22,7 +22,7 @@ async function connect(): Promise<Query> {
 }
 
 // Версія схеми: змініть, коли додаєте таблиці чи колонки, і її застосує навіть уже відкрите підключення.
-const SCHEMA = 7;
+const SCHEMA = 8;
 
 async function migrate(q: Query) {
   await q(`CREATE TABLE IF NOT EXISTS days (
@@ -125,6 +125,14 @@ async function migrate(q: Query) {
     text text NOT NULL,
     state text NOT NULL DEFAULT 'new',
     resolved_at timestamptz
+  )`);
+  // v8: логін і пароль адміністратора задає Коля в застосунку («Ще → Вхід адміністратора»). Пароль — лише хеш scrypt.
+  await q(`CREATE TABLE IF NOT EXISTS admin_auth (
+    id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    login text NOT NULL,
+    salt text NOT NULL,
+    hash text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
   )`);
   // Невдалі спроби входу: обмеження підбору PIN і пароля.
   await q(`CREATE TABLE IF NOT EXISTS login_fails (
