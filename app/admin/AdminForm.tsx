@@ -21,6 +21,8 @@ export default function AdminForm({ today }: { today: string }) {
 
   const input = "h-14 w-full rounded-lg border border-line bg-surface px-4 text-xl tabular-nums";
   const label = "mb-1 block text-sm font-medium text-muted";
+  // iPhone рисує поле дати по-своєму: без цього воно не скруглене і впирається в правий край.
+  const dateInput = `${input} block appearance-none text-left [&::-webkit-date-and-time-value]:text-left`;
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +72,7 @@ export default function AdminForm({ today }: { today: string }) {
         <form onSubmit={save} className="flex flex-col gap-4">
           <div>
             <label htmlFor="a-date" className={label}>Дата</label>
-            <input id="a-date" type="date" value={date} min={minDate} max={today} required onChange={(e) => e.target.value && setDate(e.target.value)} className={input} />
+            <input id="a-date" type="date" value={date} min={minDate} max={today} required onChange={(e) => e.target.value && setDate(e.target.value)} className={dateInput} />
           </div>
           <div>
             <label htmlFor="a-salary" className={label}>Зарплата, ₴</label>
@@ -96,7 +98,7 @@ export default function AdminForm({ today }: { today: string }) {
           <p className="text-sm text-muted">Помилились у записі? Напишіть, що не так. Виправить Коля.</p>
           <div>
             <label htmlFor="f-date" className={label}>Дата запису</label>
-            <input id="f-date" type="date" value={fixDate} max={today} required onChange={(e) => e.target.value && setFixDate(e.target.value)} className={input} />
+            <input id="f-date" type="date" value={fixDate} max={today} required onChange={(e) => e.target.value && setFixDate(e.target.value)} className={dateInput} />
           </div>
           <div>
             <label htmlFor="f-text" className={label}>Що не так</label>

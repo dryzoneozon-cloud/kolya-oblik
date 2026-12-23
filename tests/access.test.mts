@@ -44,3 +44,19 @@ test("інтерфейс адміністратора українською", (
     assert.doesNotMatch(s, /[ыэъё]/i, `${f}: російські літери`);
   }
 });
+
+/** Звернення №1: на iPhone поле дати впиралось у правий край і було не скруглене. */
+test("кожне поле дати має виправлення для iPhone", () => {
+  const files = ["components/DaySheet.tsx", "app/admin/AdminForm.tsx"];
+  let count = 0;
+  for (const f of files) {
+    const src = read(f);
+    for (const m of [...src.matchAll(/<input[\s\S]*?\/>/g)].filter((x) => x[0].includes(`type="date"`))) {
+      count++;
+      const resolved = m[0].includes("className={dateInput}") ? src.match(/const dateInput = `([^`]*)`/)?.[1] ?? "" : m[0];
+      assert.match(resolved, /appearance-none/, `${f}: поле дати без appearance-none`);
+      assert.match(resolved, /webkit-date-and-time-value/, `${f}: поле дати без вирівнювання`);
+    }
+  }
+  assert.equal(count, 3);
+});
