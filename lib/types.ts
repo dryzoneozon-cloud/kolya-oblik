@@ -6,7 +6,17 @@ export type Day = {
   debt: number;
   expenses: number;
   note: string;
+  /** Хто вніс зарплату і борг. Необовʼязкове: старі файли імпорту його не мають. */
+  by?: "kolya" | "admin";
+  /** Номер запиту, за яким суму виправлено. */
+  fixedRequest?: number | null;
 };
+
+/** Запис адміністратора (дата, зарплата, борг). */
+export type AdminEntry = { id: number; createdAt: string; date: string; salary: number; debt: number; state: "applied" | "pending" | "dismissed" };
+
+/** Запит адміністратора на виправлення. */
+export type FixRequest = { id: number; createdAt: string; date: string; text: string; state: "new" | "fixed" | "rejected"; resolvedAt: string | null };
 
 export type Report = {
   id: number;

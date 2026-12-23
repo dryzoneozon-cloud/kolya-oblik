@@ -6,6 +6,7 @@ import { deleteDay, saveDay } from "@/app/actions";
 import { humanDate, num, uah, WD_FULL, weekday } from "@/lib/format";
 import type { VoiceResult } from "@/lib/voice";
 import Voice from "./Voice";
+import { originLabel } from "@/lib/origin";
 
 type Fields = { salary: string; tips: string; cash: string; debt: string; expenses: string; note: string };
 const s = (n?: number) => (n ? String(n) : "");
@@ -23,12 +24,14 @@ type Props = {
   initialDate: string;
   today: string;
   byDate: Map<string, Day>;
+  conflict: boolean;
+  onOpenRequests: () => void;
   onClose: () => void;
   onSaved: (d: Day) => void;
   onDeleted: (date: string) => void;
 };
 
-export default function DaySheet({ initialDate, today, byDate, onClose, onSaved, onDeleted }: Props) {
+export default function DaySheet({ initialDate, today, byDate, conflict, onOpenRequests, onClose, onSaved, onDeleted }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(initialDate);
   const [f, setF] = useState(() => load(byDate.get(initialDate)));
@@ -134,11 +137,18 @@ export default function DaySheet({ initialDate, today, byDate, onClose, onSaved,
             <p className="text-sm text-muted">
               {WD_FULL[weekday(date)]}, {humanDate(date)}
             </p>
+            {existing && <p className="text-xs text-muted">{originLabel(existing)}</p>}
           </div>
           <button type="button" onClick={() => ref.current?.close()} aria-label="Закрити" className="grid size-11 place-items-center rounded-lg text-2xl text-muted">
             ×
           </button>
         </div>
+
+        {conflict && date === initialDate && (
+          <button type="button" onClick={onOpenRequests} className="rounded-lg border border-tips bg-tips/10 p-3 text-left text-sm">
+            <span className="font-semibold text-tips">Розбіжність.</span> Адміністратор внесла за цю дату іншу суму. Подивитись у «Запитах» ›
+          </button>
+        )}
 
         <div>
           <label htmlFor="f-date" className="mb-1 block text-sm text-muted">Дата</label>

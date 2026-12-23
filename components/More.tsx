@@ -7,7 +7,7 @@ import { Card } from "./ui";
 import Report from "./Report";
 import Journal from "./Journal";
 
-export default function More({ days, onImported, onGuide, onBack }: { days: Day[]; onImported: (d: Day[]) => void; onGuide: () => void; onBack: () => void }) {
+export default function More({ days, onImported, onGuide, onBack, onRequests }: { days: Day[]; onImported: (d: Day[]) => void; onGuide: () => void; onBack: () => void; onRequests: () => void }) {
   const [view, setView] = useState<"menu" | "report" | "journal">("menu");
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
@@ -68,6 +68,9 @@ export default function More({ days, onImported, onGuide, onBack }: { days: Day[
         <div className="flex flex-col gap-2">
           <button type="button" onClick={() => setView("journal")} className={btn}>
             Журнал записів <span aria-hidden>›</span>
+          </button>
+          <button type="button" onClick={onRequests} className={btn}>
+            Запити адміністратора <span aria-hidden>›</span>
           </button>
           <button type="button" onClick={exportCsv} disabled={!days.length} className={btn}>
             Зберегти копію (CSV для Excel) <span aria-hidden>↓</span>

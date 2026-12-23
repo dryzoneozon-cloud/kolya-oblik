@@ -4,15 +4,16 @@ import type { Day, Op } from "@/lib/types";
 import { addDays, humanDate, monthTitle, MONTHS_GEN, shiftMonth, uah, WD, WD_FULL, weekday } from "@/lib/format";
 import { between, income, ofMonth, spent, total } from "@/lib/stats";
 import { Bars, Card, Kpi, PageHeader, Row, Split } from "./ui";
+import { originLabel } from "@/lib/origin";
 
-type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; onEdit: (date: string) => void; onExpenses: () => void; onMore: () => void };
+type Props = { days: Day[]; ops: Op[]; today: string; byDate: Map<string, Day>; conflicts: Set<string>; pending: number; onRequests: () => void; onEdit: (date: string) => void; onExpenses: () => void; onMore: () => void };
 
 /** Вихідні Колі: понеділок і четвер (0 = понеділок). */
 const DAYS_OFF = [0, 3];
 /** Скільки днів назад нагадувати про незаписаний робочий день. */
 const MISSED_WINDOW = 7;
 
-export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onMore }: Props) {
+export default function Home({ days, ops, today, byDate, conflicts, pending, onRequests, onEdit, onExpenses, onMore }: Props) {
   const cardSpent = spent(ops, `${today.slice(0, 7)}-01`, today);
   const questions = ops.filter((o) => o.status === "question").length;
   const ym = today.slice(0, 7);
@@ -39,6 +40,16 @@ export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onM
   return (
     <div className="flex flex-col gap-3">
       <PageHeader sub={`${WD_FULL[weekday(today)]}, ${humanDate(today)}`} title={monthTitle(ym)} onMore={onMore} />
+
+      {pending > 0 && (
+        <button type="button" onClick={onRequests} className="flex min-h-12 items-center justify-between rounded-xl border border-tips bg-tips/10 px-4 py-3 text-left">
+          <span className="font-semibold">Запити</span>
+          <span className="flex items-center gap-2">
+            <span className="grid min-w-7 place-items-center rounded-full bg-tips px-2 py-0.5 text-sm font-semibold text-bg" aria-label={`нових: ${pending}`}>{pending}</span>
+            <span aria-hidden className="text-muted">›</span>
+          </span>
+        </button>
+      )}
 
       <section className="rounded-xl bg-accent p-5 text-on-accent">
         <p className="text-sm opacity-85">Дохід за місяць</p>
@@ -110,6 +121,10 @@ export default function Home({ days, ops, today, byDate, onEdit, onExpenses, onM
                     <span className="text-xs text-muted">
                       {WD_FULL[weekday(d.date)]}
                       {d.tips > 0 && ` · чай ${uah(d.tips)}`}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {originLabel(d)}
+                      {conflicts.has(d.date) && <span className="font-semibold text-tips"> · розбіжність</span>}
                     </span>
                   </span>
                   <span className="font-semibold tabular-nums">{uah(income(d))}</span>

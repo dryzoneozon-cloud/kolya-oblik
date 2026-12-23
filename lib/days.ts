@@ -1,7 +1,11 @@
 import { query } from "./db";
 import type { Day } from "./types";
 
-const COLS = `to_char(date, 'YYYY-MM-DD') AS date, salary, tips, cash, debt, expenses, note`;
+const COLS = `to_char(date, 'YYYY-MM-DD') AS date, salary, tips, cash, debt, expenses, note, money_by AS "by", fixed_request AS "fixedRequest"`;
+
+export async function getDay(date: string): Promise<Day | undefined> {
+  return (await query(`SELECT ${COLS} FROM days WHERE date = $1::date`, [date]))[0] as Day | undefined;
+}
 
 export async function listDays(): Promise<Day[]> {
   return (await query(`SELECT ${COLS} FROM days ORDER BY date`)) as Day[];

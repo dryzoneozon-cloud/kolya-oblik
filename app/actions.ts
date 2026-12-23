@@ -1,20 +1,25 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { checkPin, endSession, isAuthed, startSession } from "@/lib/auth";
+import { checkPin, clientIp, endSession, isAuthed, startSession } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { clean, removeDay, upsertDays } from "@/lib/days";
-import type { Day, HistoryItem, Op, Report, StatementLog, VoiceItem } from "@/lib/types";
+import { clean, getDay, listDays, removeDay, upsertDays } from "@/lib/days";
+import type { AdminEntry, Day, FixRequest, HistoryItem, Op, Report, StatementLog, VoiceItem } from "@/lib/types";
+import { afterKolyaDelete, afterKolyaSave, fixByRequest, listConflicts, listFixRequests, rejectRequest, resolveConflict } from "@/lib/admin";
+import { clearFails, isLocked, recordFail } from "@/lib/limit";
 import { decideOp, importStatement, listOps, listStatements, reopenOp, type ImportResult } from "@/lib/cardops";
 import { recognize, type VoiceResult } from "@/lib/voice";
 
 export async function login(_prev: string, form: FormData): Promise<string> {
   const pin = String(form.get("pin") ?? "");
+  const ip = await clientIp();
+  if (await isLocked("pin", ip)) return "Забагато невдалих спроб. Зачекайте 10 хвилин.";
   if (!pin || !checkPin(pin)) {
-    // Без блокування: лише пауза в секунду, щоб сповільнити перебір.
+    await recordFail("pin", ip);
     await new Promise((r) => setTimeout(r, 1000));
     return "Невірний PIN";
   }
+  await clearFails("pin", ip);
   await startSession();
   redirect("/");
 }
@@ -41,14 +46,18 @@ export async function saveDay(input: unknown, voiceId?: number | null): Promise<
   return guarded(async () => {
     const day = clean(input);
     const vid = Number.isInteger(voiceId) ? Number(voiceId) : null;
+    const before = await getDay(day.date);
     await upsertDays([day], { source: vid ? "voice" : "manual", voiceId: vid });
-    return day;
+    await afterKolyaSave(day.date, before && { salary: before.salary, debt: before.debt, money_by: before.by ?? "kolya" }, day);
+    return (await getDay(day.date)) ?? day;
   });
 }
 
 export async function deleteDay(date: string): Promise<Result<string>> {
   return guarded(async () => {
-    await removeDay(clean({ date }).date);
+    const d = clean({ date }).date;
+    await removeDay(d);
+    await afterKolyaDelete(d);
     return date;
   });
 }
@@ -147,4 +156,45 @@ export async function statementsLog(): Promise<Result<StatementLog[]>> {
 
 export async function reopenQuestion(id: string): Promise<Result<Op[]>> {
   return guarded(() => reopenOp(String(id ?? "")));
+}
+
+// ── Записи адміністратора і запити на виправлення (лише для Колі) ──
+
+export type AdminInbox = { conflicts: AdminEntry[]; requests: FixRequest[] };
+
+export async function adminInbox(): Promise<Result<AdminInbox>> {
+  return guarded(async () => ({ conflicts: await listConflicts(), requests: await listFixRequests() }), "Не вдалося завантажити запити.");
+}
+
+/** Після кожної дії Коля отримує свіжий день, розбіжності й запити. */
+async function fresh(date: string): Promise<{ day: Day | null } & AdminInbox> {
+  return { day: (await getDay(date)) ?? null, conflicts: await listConflicts(), requests: await listFixRequests() };
+}
+
+export async function keepConflict(date: string, entryId: number | null): Promise<Result<{ day: Day | null } & AdminInbox>> {
+  return guarded(async () => {
+    const d = clean({ date }).date;
+    await resolveConflict(d, entryId === null ? null : Number(entryId));
+    return fresh(d);
+  });
+}
+
+export async function fixRequest(id: number, salary: number, debt: number): Promise<Result<{ day: Day | null } & AdminInbox>> {
+  return guarded(async () => {
+    const r = (await query(`SELECT to_char(date, 'YYYY-MM-DD') AS date FROM fix_requests WHERE id = $1`, [Number(id)]))[0] as { date: string } | undefined;
+    await fixByRequest(Number(id), salary, debt);
+    return fresh(r!.date);
+  });
+}
+
+export async function declineRequest(id: number): Promise<Result<AdminInbox>> {
+  return guarded(async () => {
+    await rejectRequest(Number(id));
+    return { conflicts: await listConflicts(), requests: await listFixRequests() };
+  });
+}
+
+/** Свіжі дані, коли застосунок знову відкрили. */
+export async function syncState(): Promise<Result<{ days: Day[] } & AdminInbox>> {
+  return guarded(async () => ({ days: await listDays(), conflicts: await listConflicts(), requests: await listFixRequests() }), "Не вдалося оновити.");
 }

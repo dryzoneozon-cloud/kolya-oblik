@@ -1,8 +1,8 @@
-import { cookies } from "next/headers";
-import { createHmac, timingSafeEqual } from "crypto";
+import { cookies, headers } from "next/headers";
+import { checkToken, makeToken, roleKey, same, type Role } from "./token";
 
-const COOKIE = "oblik_session";
-const MAX_AGE = 60 * 60 * 24 * 180;
+const COOKIE: Record<Role, string> = { kolya: "oblik_session", admin: "oblik_admin" };
+const MAX_AGE: Record<Role, number> = { kolya: 60 * 60 * 24 * 180, admin: 60 * 60 * 24 * 365 };
 
 function env(name: "APP_PIN" | "AUTH_SECRET"): string {
   const v = process.env[name];
@@ -10,38 +10,41 @@ function env(name: "APP_PIN" | "AUTH_SECRET"): string {
   return v;
 }
 
-// Ключ залежить від PIN: зміна PIN скидає всі сесії.
-const sign = (payload: string) =>
-  createHmac("sha256", `${env("AUTH_SECRET")}:${env("APP_PIN")}`).update(payload).digest("hex");
-
-function same(a: string, b: string): boolean {
-  const x = createHmac("sha256", "cmp").update(a).digest();
-  const y = createHmac("sha256", "cmp").update(b).digest();
-  return timingSafeEqual(x, y);
-}
-
-// Пробіли по краях ігноруємо: значення у Vercel часто зберігається з переносом рядка.
 export const checkPin = (pin: string) => same(pin.trim(), env("APP_PIN").trim());
+export const adminConfigured = () => !!roleKey("admin", process.env);
 
-export async function isAuthed(): Promise<boolean> {
-  const value = (await cookies()).get(COOKIE)?.value;
-  if (!value) return false;
-  const [exp, sig] = value.split(".");
-  if (!exp || !sig || !(Number(exp) > Date.now())) return false;
-  return same(sig, sign(exp));
+async function has(role: Role): Promise<boolean> {
+  return checkToken((await cookies()).get(COOKIE[role])?.value, roleKey(role, process.env), role);
 }
 
-export async function startSession() {
-  const exp = String(Date.now() + MAX_AGE * 1000);
-  (await cookies()).set(COOKIE, `${exp}.${sign(exp)}`, {
+/** Коля: повний доступ. */
+export const isAuthed = () => has("kolya");
+/** Адміністратор: лише форма «дата, зарплата, борг» і запит на виправлення. */
+export const isAdmin = () => has("admin");
+
+async function start(role: Role) {
+  const key = roleKey(role, process.env);
+  if (!key) throw new Error("Вхід не налаштовано");
+  (await cookies()).set(COOKIE[role], makeToken(key, role, MAX_AGE[role]), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: MAX_AGE,
+    maxAge: MAX_AGE[role],
     path: "/",
   });
 }
 
+export const startSession = () => start("kolya");
+export const startAdminSession = () => start("admin");
 export async function endSession() {
-  (await cookies()).delete(COOKIE);
+  (await cookies()).delete(COOKIE.kolya);
+}
+export async function endAdminSession() {
+  (await cookies()).delete(COOKIE.admin);
+}
+
+/** IP для обмеження спроб входу (Vercel кладе справжній у x-forwarded-for першим). */
+export async function clientIp(): Promise<string> {
+  const h = await headers();
+  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim().slice(0, 64);
 }

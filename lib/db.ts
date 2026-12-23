@@ -22,7 +22,7 @@ async function connect(): Promise<Query> {
 }
 
 // Версія схеми: змініть, коли додаєте таблиці чи колонки, і її застосує навіть уже відкрите підключення.
-const SCHEMA = 6;
+const SCHEMA = 7;
 
 async function migrate(q: Query) {
   await q(`CREATE TABLE IF NOT EXISTS days (
@@ -101,6 +101,37 @@ async function migrate(q: Query) {
     total integer NOT NULL DEFAULT 0,
     added integer NOT NULL DEFAULT 0,
     questions integer NOT NULL DEFAULT 0
+  )`);
+  // v7: вхід адміністратора. Перед першою зміною — копія записів у тій самій базі (один раз).
+  await q(`CREATE TABLE IF NOT EXISTS backup_v6_days AS SELECT * FROM days`);
+  await q(`CREATE TABLE IF NOT EXISTS backup_v6_day_history AS SELECT * FROM day_history`);
+  // Хто вніс зарплату і борг: kolya або admin; fixed_request — виправлено за запитом №.
+  await q(`ALTER TABLE days ADD COLUMN IF NOT EXISTS money_by text NOT NULL DEFAULT 'kolya'`);
+  await q(`ALTER TABLE days ADD COLUMN IF NOT EXISTS fixed_request integer`);
+  // Записи адміністратора. state: applied — пішов у день, pending — за дату вже є інша сума, dismissed — закрито.
+  await q(`CREATE TABLE IF NOT EXISTS admin_entries (
+    id serial PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    date date NOT NULL,
+    salary integer NOT NULL,
+    debt integer NOT NULL,
+    state text NOT NULL DEFAULT 'applied'
+  )`);
+  // Запити адміністратора на виправлення. state: new, fixed, rejected.
+  await q(`CREATE TABLE IF NOT EXISTS fix_requests (
+    id serial PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    date date NOT NULL,
+    text text NOT NULL,
+    state text NOT NULL DEFAULT 'new',
+    resolved_at timestamptz
+  )`);
+  // Невдалі спроби входу: обмеження підбору PIN і пароля.
+  await q(`CREATE TABLE IF NOT EXISTS login_fails (
+    id serial PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    kind text NOT NULL,
+    ip text NOT NULL DEFAULT ''
   )`);
 }
 

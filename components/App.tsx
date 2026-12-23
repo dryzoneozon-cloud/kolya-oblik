@@ -12,8 +12,10 @@ import { StatementBanner, StatementNag } from "./StatementNag";
 import { statementDue, type LastStatement } from "@/lib/due";
 import DaySheet from "./DaySheet";
 import Guide from "./Guide";
+import Requests from "./Requests";
+import { adminInbox, syncState, type AdminInbox } from "@/app/actions";
 
-type Tab = "home" | "cal" | "stats" | "exp" | "more";
+type Tab = "home" | "cal" | "stats" | "exp" | "more" | "requests";
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "home", label: "Головна", icon: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
   { id: "cal", label: "Календар", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" },
@@ -21,7 +23,8 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "exp", label: "Витрати", icon: "M3 7h18v12H3zM3 11h18M7 15h4" },
 ];
 
-export default function App({ initialDays, initialOps, initialLast, serverToday }: { initialDays: Day[]; initialOps: Op[]; initialLast: LastStatement; serverToday: string }) {
+export default function App({ initialDays, initialOps, initialLast, serverToday, initialInbox }: { initialDays: Day[]; initialOps: Op[]; initialLast: LastStatement; serverToday: string; initialInbox: AdminInbox }) {
+  const [inbox, setInbox] = useState(initialInbox);
   const [last, setLast] = useState(initialLast);
   const [nagHidden, setNagHidden] = useState(false);
   const [uploadReq, setUploadReq] = useState(0);
@@ -35,7 +38,16 @@ export default function App({ initialDays, initialOps, initialLast, serverToday 
   useEffect(() => {
     // Для перевірки на компʼютері: ?today=2026-12-29 (лише не в production).
     const fake = process.env.NODE_ENV !== "production" ? new URLSearchParams(location.search).get("today") : null;
-    const sync = () => document.visibilityState === "visible" && setToday(fake ?? localToday());
+    const sync = () => {
+      if (document.visibilityState !== "visible") return;
+      setToday(fake ?? localToday());
+      // Адміністратор могла внести день або запит, поки застосунок був згорнутий.
+      syncState().then((r) => {
+        if (!r.ok) return;
+        setDays(r.data.days);
+        setInbox({ conflicts: r.data.conflicts, requests: r.data.requests });
+      });
+    };
     sync();
     if (!localStorage.getItem("oblik_guide_seen")) setGuide("first");
     document.addEventListener("visibilitychange", sync);
@@ -44,6 +56,9 @@ export default function App({ initialDays, initialOps, initialLast, serverToday 
 
   const due = statementDue(today, last);
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
+  const conflicts = useMemo(() => new Set(inbox.conflicts.map((c) => c.date)), [inbox]);
+  const pendingCount = inbox.requests.filter((r) => r.state === "new").length + conflicts.size;
+  const setDay = (date: string, day: Day | null) => (day ? merge([day]) : setDays((prev) => prev.filter((d) => d.date !== date)));
   const merge = (list: Day[]) =>
     setDays((prev) => {
       const map = new Map(prev.map((d) => [d.date, d]));
@@ -70,11 +85,12 @@ export default function App({ initialDays, initialOps, initialLast, serverToday 
     <div className="mx-auto min-h-dvh max-w-[480px]">
       <main className="px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
         {due && nagHidden && <StatementBanner ym={due} onOpen={() => setNagHidden(false)} />}
-        {tab === "home" && <Home days={days} ops={ops} today={today} byDate={byDate} onEdit={setEditing} onExpenses={() => setTab("exp")} onMore={() => setTab("more")} />}
+        {tab === "home" && <Home days={days} ops={ops} today={today} byDate={byDate} conflicts={conflicts} pending={pendingCount} onRequests={() => setTab("requests")} onEdit={setEditing} onExpenses={() => setTab("exp")} onMore={() => setTab("more")} />}
+        {tab === "requests" && <Requests requests={inbox.requests} conflicts={inbox.conflicts} byDate={byDate} onInbox={setInbox} onDay={setDay} onBack={() => setTab("home")} />}
         {tab === "cal" && <Calendar days={days} ops={ops} today={today} byDate={byDate} onEdit={setEditing} onMore={() => setTab("more")} />}
         {tab === "stats" && <Stats days={days} ops={ops} today={today} onMore={() => setTab("more")} />}
         {tab === "exp" && <Expenses days={days} ops={ops} today={today} onOps={setOps} onMore={() => setTab("more")} uploadReq={uploadReq} onStatement={(to) => setLast((l) => ({ to: to && (!l.to || to > l.to) ? to : l.to, received: today }))} />}
-        {tab === "more" && <More days={days} onImported={merge} onGuide={() => setGuide("help")} onBack={() => setTab("home")} />}
+        {tab === "more" && <More onRequests={() => setTab("requests")} days={days} onImported={merge} onGuide={() => setGuide("help")} onBack={() => setTab("home")} />}
       </main>
 
       <nav aria-label="Розділи" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
@@ -121,8 +137,10 @@ export default function App({ initialDays, initialOps, initialLast, serverToday 
           today={today}
           byDate={byDate}
           onClose={() => setEditing(null)}
-          onSaved={(d) => merge([d])}
-          onDeleted={(date) => setDays((prev) => prev.filter((d) => d.date !== date))}
+          conflict={editing ? inbox.conflicts.some((c) => c.date === editing) : false}
+          onOpenRequests={() => { setEditing(null); setTab("requests"); }}
+          onSaved={(d) => { merge([d]); adminInbox().then((r) => r.ok && setInbox(r.data)); }}
+          onDeleted={(date) => { setDays((prev) => prev.filter((d) => d.date !== date)); adminInbox().then((r) => r.ok && setInbox(r.data)); }}
         />
       )}
     </div>
